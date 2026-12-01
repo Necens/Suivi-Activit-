@@ -980,7 +980,6 @@
     ySel.innerHTML = '<option value="all">Toutes</option>' +
       years.map(y => `<option value="${y}" ${y === filters.year ? 'selected' : ''}>${y}</option>`).join('');
     if (filters.year !== 'all' && !years.includes(filters.year)) { filters.year = 'all'; ySel.value = 'all'; }
-    $('#f-type').value = filters.type;
     $('#f-month').value = filters.month;
 
     const catSel = $('#f-categorie');
@@ -1037,7 +1036,6 @@
       renderTable();
     });
     $('#f-sub').addEventListener('change', e => { filters.sub = e.target.value; renderDashboard(); renderTable(); });
-    $('#f-type').addEventListener('change', e => { filters.type = e.target.value; renderDashboard(); renderTable(); });
     $('#f-search').addEventListener('input', e => { filters.search = e.target.value.trim(); renderTable(); });
 
     $('#opt-include-devis').addEventListener('change', e => {
