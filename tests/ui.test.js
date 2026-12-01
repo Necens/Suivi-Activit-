@@ -78,8 +78,27 @@ async function main() {
   field('categorie').value = 'Entretien';
   field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   eq($('#go-field').classList.contains('hidden'), true, 'case Gros-Œuvre masquée pour une autre catégorie');
+
+  /* Ajout d'une catégorie et d'une sous-catégorie depuis les menus déroulants */
+  window.prompt = () => 'Neuf';
+  field('categorie').value = '__add__';
+  field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq(field('categorie').value, 'Neuf', 'catégorie créée depuis le menu déroulant');
+  eq($('#f-categorie').innerHTML.includes('Neuf'), true, 'nouvelle catégorie présente dans les filtres');
+  eq($('#cat-list').textContent.includes('Neuf'), true, 'nouvelle catégorie visible dans la gestion');
+  window.prompt = () => 'Salle de bain';
   field('categorie').value = 'Rénovation';
   field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
+  field('sousCategorie').value = '__add__';
+  field('sousCategorie').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq(field('sousCategorie').value, 'Salle de bain', 'sous-catégorie créée depuis le menu déroulant');
+  eq($('#cat-list').textContent.includes('Salle de bain'), true, 'sous-catégorie rattachée à Rénovation');
+
+  field('categorie').value = 'Rénovation';
+  field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
+  field('sousCategorie').value = 'Terrasse';
   field('montant').value = '1 500,50';
   field('montantGO').value = '300,50';
   field('tva').value = '20';

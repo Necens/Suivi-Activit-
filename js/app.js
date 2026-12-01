@@ -56,9 +56,12 @@
     return cat;
   }
 
+  const ADD_OPT = '__add__';
+
   function catOptions(selected) {
     return '<option value="">—</option>' + settings.categories.map(c =>
-      `<option value="${esc(c.nom)}" ${c.nom === selected ? 'selected' : ''}>${esc(c.nom)}</option>`).join('');
+      `<option value="${esc(c.nom)}" ${c.nom === selected ? 'selected' : ''}>${esc(c.nom)}</option>`).join('')
+      + `<option value="${ADD_OPT}">＋ Ajouter une catégorie…</option>`;
   }
 
   function subOptions(catNom, selected) {
@@ -66,7 +69,8 @@
     const subs = cat ? cat.sousCategories
       : Array.from(new Set(settings.categories.flatMap(c => c.sousCategories)));
     return '<option value="">—</option>' + subs.map(s =>
-      `<option value="${esc(s)}" ${s === selected ? 'selected' : ''}>${esc(s)}</option>`).join('');
+      `<option value="${esc(s)}" ${s === selected ? 'selected' : ''}>${esc(s)}</option>`).join('')
+      + `<option value="${ADD_OPT}">＋ Ajouter une sous-catégorie…</option>`;
   }
 
   function subFilterOptions(catNom, selected) {
@@ -1097,8 +1101,38 @@
     $('#manual-form').addEventListener('submit', submitManual);
     typeSelect().addEventListener('change', updateStatutVisibility);
     formField('categorie').addEventListener('change', e => {
-      formField('sousCategorie').innerHTML = subOptions(e.target.value, '');
-      updateGoVisibility();
+      const sel = e.target;
+      if (sel.value === ADD_OPT) {
+        const nom = prompt('Nom de la nouvelle catégorie :');
+        if (nom && nom.trim()) {
+          ensureCategory(nom.trim(), '');
+          save();
+          sel.innerHTML = catOptions(nom.trim());
+          sel.value = nom.trim();
+        } else {
+          sel.innerHTML = catOptions('');
+          sel.value = CAT_RENO;
+        }
+        refreshAll();
+      } else {
+        formField('sousCategorie').innerHTML = subOptions(sel.value, '');
+        updateGoVisibility();
+      }
+    });
+    formField('sousCategorie').addEventListener('change', e => {
+      const sel = e.target;
+      if (sel.value !== ADD_OPT) return;
+      const cat = formField('categorie').value || CAT_RENO;
+      const nom = prompt('Nouvelle sous-catégorie pour « ' + cat + ' » :');
+      if (nom && nom.trim()) {
+        ensureCategory(cat, nom.trim());
+        save();
+        sel.innerHTML = subOptions(cat, nom.trim());
+        sel.value = nom.trim();
+      } else {
+        sel.value = '';
+      }
+      refreshAll();
     });
     $('#btn-cancel-edit').addEventListener('click', resetForm);
 
@@ -1134,6 +1168,31 @@
       if (idx == null || !field) return;
       const c = pdfCandidates[+idx];
       if (!c) return;
+      if (e.target.value === ADD_OPT) {
+        if (e.type !== 'change') return;
+        if (field === 'categorie') {
+          const nom = prompt('Nom de la nouvelle catégorie :');
+          if (nom && nom.trim()) {
+            ensureCategory(nom.trim(), '');
+            save();
+            c.categorie = nom.trim();
+          } else {
+            c.categorie = CAT_RENO;
+          }
+        } else if (field === 'sousCategorie') {
+          const nom = prompt('Nouvelle sous-catégorie pour « ' + c.categorie + ' » :');
+          if (nom && nom.trim()) {
+            ensureCategory(c.categorie, nom.trim());
+            save();
+            c.sousCategorie = nom.trim();
+          } else {
+            c.sousCategorie = '';
+          }
+        }
+        renderPdfList();
+        refreshFilters();
+        return;
+      }
       c[field] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
       if (field === 'categorie') {
         const subSel = $('#pdf-list select[data-field="sousCategorie"][data-idx="' + idx + '"]');
