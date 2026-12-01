@@ -89,7 +89,7 @@ vous validez ou annulez. Les doublons déjà présents sont ignorés (option dé
 
 - **Tableau de bord** : CA HT total (grande carte seule sur la première ligne), puis **une carte par catégorie — Rénovation, Gros-Œuvre et catégories créées — regroupées sur la ligne en dessous**, évolution vs année précédente.
 - **Tableau des données** : une colonne par catégorie (Rénovation, Gros-Œuvre, catégories créées) montrant la part du montant allouée à chacune.
-- **Graphiques** : CA par mois (Rénovation + Gros-Œuvre), répartition Rénovation / Gros-Œuvre, répartition par catégorie, top 5 clients, évolution annuelle (toutes catégories).
+- **Graphiques** : CA par mois ou par année avec un menu déroulant (Total, toutes les catégories, ou une catégorie précise), répartition par catégorie, top 5 clients, évolution annuelle (toutes catégories).
 - **Filtres** : année, mois, catégorie (Rénovation, Gros-Œuvre et vos catégories), recherche texte (client, n°, catégorie…).
 - **Comparatif** : cochez **2 années ou plus** — graphique mensuel multi-années et tableau mois par mois
   avec total et écart en % entre la première et la dernière année sélectionnée.

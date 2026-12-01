@@ -65,6 +65,21 @@ async function main() {
   eq($('#kpi-grid').textContent.includes('Entretien'), false, 'Les cartes catégories sont hors de la première ligne KPI');
   eq($('#kpi-grid').textContent.includes('Gros-Œuvre'), false, 'Rénovation/Gros-Œuvre hors de la carte totale');
 
+  /* Graphique CA par période : menu de répartition par catégorie */
+  eq($('#chart-repartition'), null, 'graphique Rénovation / Gros-Œuvre supprimé');
+  eq($('#chart-cat-select') !== null, true, 'menu déroulant de répartition du graphique présent');
+  const chartSel = $('#chart-cat-select');
+  eq(chartSel.innerHTML.includes('Toutes les catégories'), true, 'option Toutes les catégories');
+  eq(chartSel.innerHTML.includes('Entretien'), true, 'catégories créées dans le menu du graphique');
+  eq(chartSel.value, 'total', 'répartition Total par défaut');
+  chartSel.value = 'Entretien';
+  chartSel.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq($('#chart-monthly-title').textContent.includes('Entretien'), true, 'titre du graphique suit la catégorie choisie');
+  chartSel.value = 'total';
+  chartSel.dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+
   /* Ajout manuel avec part gros-œuvre et catégorie */
   const field = name => $('#manual-form [name="' + name + '"]');
   field('date').value = '2025-03-10';

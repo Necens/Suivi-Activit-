@@ -159,11 +159,24 @@
 
   /* ---------- Tableau de bord ---------- */
 
+  let chartBreakdown = 'total';
+
+  function renderChartBreakdownSelect() {
+    const sel = $('#chart-cat-select');
+    if (!sel) return;
+    const customs = settings.categories.filter(c => c.nom !== CAT_RENO && c.nom !== CAT_GO);
+    const valid = chartBreakdown === 'total' || chartBreakdown === 'all'
+      || settings.categories.some(c => c.nom === chartBreakdown);
+    if (!valid) chartBreakdown = 'total';
+    sel.innerHTML = '<option value="total">Total</option>'
+      + '<option value="all">Toutes les catégories</option>'
+      + settings.categories.map(c => `<option value="${esc(c.nom)}">${esc(c.nom)}</option>`).join('');
+    sel.value = chartBreakdown;
+  }
+
   function renderDashboard() {
     const ca = filteredCA();
     const total = sumBy(ca, r => r.montantHT || 0);
-    const go = sumCategory(ca, CAT_GO);
-    const reno = sumCategory(ca, CAT_RENO);
 
     $('#kpi-total').textContent = U.money(total);
 
@@ -193,8 +206,8 @@
       } else { badge.style.display = 'none'; }
     } else badge.style.display = 'none';
 
+    renderChartBreakdownSelect();
     renderMonthlyChart(ca);
-    renderRepartitionChart(reno, go);
     renderCategoriesChart(ca);
     renderClientsChart(ca);
     renderYearsChart(ca);
@@ -211,28 +224,42 @@
 
   function renderMonthlyChart(ca) {
     const canvas = $('#chart-monthly');
-    const renoSeries = { label: 'Rénovation', color: '#2563eb', values: [] };
-    const goSeries = { label: 'Gros-Œuvre', color: '#f59e0b', values: [] };
-    if (filters.year === 'all') {
-      const years = Array.from(new Set(ca.map(r => r.date.slice(0, 4)))).sort();
-      renoSeries.values = years.map(y => sumCategory(ca.filter(r => r.date.slice(0, 4) === y), CAT_RENO));
-      goSeries.values = years.map(y => sumCategory(ca.filter(r => r.date.slice(0, 4) === y), CAT_GO));
-      C.bar(canvas, years, [renoSeries, goSeries], { legend: true, emptyMsg: 'Aucun chiffre d\'affaires sur la période' });
-      $('#chart-monthly-title').textContent = 'Chiffre d\'affaires par année';
-    } else {
-      renoSeries.values = monthSeries(ca, filters.year, r => recordParts(r)[CAT_RENO] || 0);
-      goSeries.values = monthSeries(ca, filters.year, r => recordParts(r)[CAT_GO] || 0);
-      C.bar(canvas, U.MONTHS_SHORT, [renoSeries, goSeries],
-        { legend: true, emptyMsg: 'Aucun chiffre d\'affaires en ' + filters.year });
-      $('#chart-monthly-title').textContent = 'Chiffre d\'affaires par mois — ' + filters.year;
-    }
-  }
+    const perYear = filters.year === 'all';
+    const labels = perYear
+      ? Array.from(new Set(ca.map(r => r.date.slice(0, 4)))).sort()
+      : U.MONTHS_SHORT;
+    const valuesFor = perYear
+      ? fn => labels.map(y => ca.filter(r => r.date.slice(0, 4) === y).reduce((s, r) => s + fn(r), 0))
+      : fn => monthSeries(ca, filters.year, fn);
 
-  function renderRepartitionChart(reno, go) {
-    const items = [];
-    if (reno > 0) items.push({ label: 'Rénovation', value: reno, color: '#2563eb' });
-    if (go > 0) items.push({ label: 'Gros-Œuvre', value: go, color: '#f59e0b' });
-    C.doughnut($('#chart-repartition'), items);
+    let series, suffix = '';
+    if (chartBreakdown === 'total') {
+      series = [{ label: 'CA HT', color: '#2563eb', values: valuesFor(r => r.montantHT || 0) }];
+    } else if (chartBreakdown === 'all') {
+      series = [
+        { label: 'Rénovation', color: '#2563eb', values: valuesFor(r => recordParts(r)[CAT_RENO] || 0) },
+        { label: 'Gros-Œuvre', color: '#f59e0b', values: valuesFor(r => recordParts(r)[CAT_GO] || 0) }
+      ];
+      let ci = 3;
+      settings.categories
+        .filter(c => c.nom !== CAT_RENO && c.nom !== CAT_GO)
+        .forEach(c => {
+          if (!valuesFor(r => recordParts(r)[c.nom] || 0).some(v => v > 0)) return;
+          series.push({ label: c.nom, color: U.PALETTE[ci % U.PALETTE.length], values: valuesFor(r => recordParts(r)[c.nom] || 0) });
+          ci++;
+        });
+    } else {
+      series = [{ label: chartBreakdown, color: '#8b5cf6', values: valuesFor(r => recordParts(r)[chartBreakdown] || 0) }];
+      suffix = ' — ' + chartBreakdown;
+    }
+
+    C.bar(canvas, labels, series, {
+      legend: series.length > 1,
+      emptyMsg: perYear ? 'Aucun chiffre d\'affaires sur la période' : 'Aucun chiffre d\'affaires en ' + filters.year
+    });
+    $('#chart-monthly-title').textContent = (perYear
+      ? 'Chiffre d\'affaires par année'
+      : 'Chiffre d\'affaires par mois — ' + filters.year) + suffix;
   }
 
   function renderCategoriesChart(ca) {
@@ -1069,6 +1096,7 @@
   function bindEvents() {
     $$('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
+    $('#chart-cat-select').addEventListener('change', e => { chartBreakdown = e.target.value; renderDashboard(); });
     $('#f-year').addEventListener('change', e => { filters.year = e.target.value; renderDashboard(); renderTable(); });
     $('#f-month').addEventListener('change', e => { filters.month = e.target.value; renderDashboard(); renderTable(); });
     $('#f-categorie').addEventListener('change', e => {

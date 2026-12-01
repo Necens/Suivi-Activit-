@@ -190,10 +190,21 @@ select:focus, input:focus { outline: 2px solid #bfdbfe; border-color: var(--prim
 
 .chart-grid {
   display: grid;
-  grid-template-columns: 1.6fr 1fr;
+  grid-template-columns: 1fr;
   gap: 18px;
 }
 .chart-grid.two { grid-template-columns: 1fr 1fr; }
+
+.chart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.chart-head h3 { margin: 0; }
+.chart-head select { width: auto; min-width: 190px; }
 
 .chart-card { margin-bottom: 18px; }
 .chart-card canvas { width: 100%; height: 280px; display: block; }
