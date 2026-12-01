@@ -60,7 +60,10 @@ async function main() {
   await new Promise(r => setTimeout(r, 20));
   eq($('#f-categorie').innerHTML.includes('Entretien'), true, 'catégorie ajoutée au menu déroulant');
   eq($('#kpi-cats').textContent.includes('Entretien'), true, 'KPI CA HT par catégorie affiché');
+  eq($('#kpi-cats').textContent.includes('Rénovation'), true, 'Carte Rénovation dans la ligne des catégories');
+  eq($('#kpi-cats').textContent.includes('Gros-Œuvre'), true, 'Carte Gros-Œuvre dans la ligne des catégories');
   eq($('#kpi-grid').textContent.includes('Entretien'), false, 'Les cartes catégories sont hors de la première ligne KPI');
+  eq($('#kpi-grid').textContent.includes('Gros-Œuvre'), false, 'Rénovation/Gros-Œuvre hors de la carte totale');
 
   /* Ajout manuel avec part gros-œuvre et catégorie */
   const field = name => $('#manual-form [name="' + name + '"]');
@@ -100,8 +103,9 @@ async function main() {
   await new Promise(r => setTimeout(r, 20));
   const norm = s => String(s).replace(/[\s\u00a0\u202f]/g, '');
   eq(norm($('#kpi-total').textContent), norm('1\u00a0500,50\u00a0€'), 'CA HT total après ajout manuel');
-  eq(norm($('#kpi-go').textContent), norm('300,50\u00a0€'), 'CA HT Gros-Œuvre après ajout manuel');
-  eq(norm($('#kpi-reno').textContent), norm('1\u00a0200,00\u00a0€'), 'CA HT Rénovation = total − gros-œuvre');
+  const kpiCatsTxt = norm($('#kpi-cats').textContent);
+  eq(kpiCatsTxt.includes(norm('300,50\u00a0€')), true, 'CA HT Gros-Œuvre après ajout manuel');
+  eq(kpiCatsTxt.includes(norm('1\u00a0200,00\u00a0€')), true, 'CA HT Rénovation = total − gros-œuvre');
 
   /* Import CSV */
   async function importFile(fileName, buffer) {
@@ -186,7 +190,8 @@ async function main() {
   eq(window.__errors, [], 'aucune erreur JS pendant l\'import PDF');
   eq($('#data-tbody').innerHTML.includes('M. Dupont'), true, 'facture PDF dans le tableau');
   eq($('#data-tbody').innerHTML.includes('Rénovation'), true, 'catégorie par défaut de la facture PDF');
-  const goAfter = norm($('#kpi-go').textContent);
+  const goCard = Array.from($('#kpi-cats').children).find(el => el.textContent.includes('Gros-Œuvre'));
+  const goAfter = goCard ? norm(goCard.textContent) : 'absent';
   console.log('  info CA Gros-Œuvre après import PDF :', goAfter);
 
   /* Fichier aux en-têtes non reconnus → la modale s'ouvre quand même, mapping manuel */
