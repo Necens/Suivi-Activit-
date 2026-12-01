@@ -275,26 +275,30 @@
       return n != null && n !== 0 ? n : null;
     }
 
-    const amountMatches = [
-      l => /montant/i.test(l) && /h\.?\s*t/i.test(l) && !/ttc/i.test(l),
-      l => /total|net|somme/i.test(l) && /h\.?\s*t/i.test(l) && !/ttc/i.test(l),
-      l => /\bht\b/i.test(l) && !/ttc/i.test(l)
-    ];
-    outer:
-    for (const match of amountMatches) {
+    function pickAmount(match) {
+      let found = null;
       for (let i = 0; i < lines.length; i++) {
         if (!match(lines[i])) continue;
         const idx = lines[i].search(/h\.?\s*t/i);
-        montantHT = numberIn(lines[i].slice(idx + 2));
-        if (montantHT == null) {
-          for (let j = 1; j <= 2 && i + j < lines.length; j++) {
-            if (/ttc/i.test(lines[i + j])) continue;
-            montantHT = numberIn(lines[i + j]);
-            if (montantHT != null) break;
-          }
+        const same = numberIn(lines[i].slice(idx + 2));
+        if (same != null) { found = same; continue; }
+        for (let j = 1; j <= 2 && i + j < lines.length; j++) {
+          if (/ttc|tva|taux|%|sous\s*-?\s*total/i.test(lines[i + j])) continue;
+          const below = numberIn(lines[i + j]);
+          if (below != null) { found = below; break; }
         }
-        if (montantHT != null) break outer;
       }
+      return found;
+    }
+
+    const amountMatches = [
+      l => /total/i.test(l) && /h\.?\s*t/i.test(l) && !/ttc/i.test(l) && !/sous\s*-?\s*total/i.test(l),
+      l => /montant|net|somme/i.test(l) && /h\.?\s*t/i.test(l) && !/ttc/i.test(l),
+      l => /\bht\b/i.test(l) && !/ttc/i.test(l)
+    ];
+    for (const match of amountMatches) {
+      montantHT = pickAmount(match);
+      if (montantHT != null) break;
     }
     if (montantHT == null) {
       let best = 0;

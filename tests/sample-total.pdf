@@ -1,0 +1,40 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+4 0 obj
+<< /Length 400 >>
+stream
+BT /F1 12 Tf
+50 770 Td
+(FACTURE N. FA-2025-200) Tj
+0 -25 Td
+(Client : Mme Bernard) Tj
+0 -25 Td
+(Date : 25/04/2025) Tj
+0 -25 Td
+(Tranche 1 - Montant en EUR HT) Tj
+0 -20 Td
+(2 000,00) Tj
+0 -25 Td
+(Tranche 2 - Montant en EUR HT) Tj
+0 -20 Td
+(1 200,00) Tj
+0 -25 Td
+(TOTAL en EUR H.T.) Tj
+0 -20 Td
+(3 200,00) Tj
+0 -25 Td
+(TVA 20 %) Tj
+0 -20 Td
+(640,00) Tj
+0 -25 Td
+(Total TTC) Tj
+0 -20 Td
+(3 840,00) Tj
+ET
+endstream
+endobj
+trailer
+<< /Root 1 0 R >>
+%%EOF

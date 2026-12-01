@@ -200,6 +200,10 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     const boxedFields = PR.extractInvoiceFields(await PR.extractText(fs.readFileSync(path.join(__dirname, 'sample-boxed.pdf'))));
     eq(boxedFields, { client: 'M. Martin', date: '2025-03-18', montantHT: 3500 }, 'pdf en cases: champs extraits');
 
+    console.log('--- lecture PDF (TOTAL en H.T. prioritaire sur les montants intermédiaires) ---');
+    const totalFields = PR.extractInvoiceFields(await PR.extractText(fs.readFileSync(path.join(__dirname, 'sample-total.pdf'))));
+    eq(totalFields, { client: 'Mme Bernard', date: '2025-04-25', montantHT: 3200 }, 'pdf: TOTAL en H.T. pris en priorité');
+
     console.log('--- PDF sans texte (scanné) ---');
     const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
     eq(emptyFields, { client: '', date: null, montantHT: null }, 'pdf scanné: champs vides');
