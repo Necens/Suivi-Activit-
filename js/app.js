@@ -28,6 +28,14 @@
   /* Répartition d'une ligne entre catégories : une facture de catégorie
      Rénovation dont une part est saisie en « Dont Gros-Œuvre » alimente les deux. */
   function recordParts(rec) {
+    if (rec.repartition && Object.keys(rec.repartition).length) {
+      const parts = {};
+      for (const [k, v] of Object.entries(rec.repartition)) {
+        const n = +v || 0;
+        if (n > 0) parts[k] = n;
+      }
+      if (Object.keys(parts).length) return parts;
+    }
     const ht = rec.montantHT || 0;
     const go = rec.montantGO || 0;
     const cat = rec.categorie || CAT_RENO;
@@ -391,7 +399,9 @@
   function submitManual(e) {
     e.preventDefault();
     const date = U.parseDate(formField('date').value);
-    const ht = U.parseNumber(formField('montant').value);
+    const { parts, sum } = catPartsFromForm();
+    let ht = U.parseNumber(formField('montant').value);
+    if (ht == null && sum > 0) ht = sum;
     if (!date || ht == null) { toast('Date et montant HT sont obligatoires.', true); return; }
     const rec = {
       id: editingId || U.uid(),
@@ -401,7 +411,8 @@
       client: formField('client').value.trim(),
       categorie: formField('categorie').value || CAT_RENO,
       montantHT: ht,
-      montantGO: formField('categorie').value === CAT_RENO ? (U.parseNumber(formField('montantGO').value) || 0) : 0,
+      montantGO: 0,
+      repartition: parts,
       tauxTVA: U.parseNumber(formField('tva').value),
       statut: typeSelect().value === 'devis' ? formField('statut').value : '',
       description: formField('description').value.trim()
@@ -427,7 +438,9 @@
     formField('date').value = U.todayISO();
     formField('tva').value = settings.defaultTVA;
     populateFormCategoryOptions();
+    renderCatPartsInputs({});
     updateStatutVisibility();
+    updateRestHint();
     $('#btn-save-manual').textContent = 'Ajouter';
     $('#btn-cancel-edit').classList.add('hidden');
   }
@@ -441,13 +454,13 @@
     formField('numero').value = r.numero || '';
     formField('client').value = r.client || '';
     formField('categorie').value = r.categorie || CAT_RENO;
-    updateGoVisibility();
     formField('montant').value = r.montantHT != null ? r.montantHT : '';
-    formField('montantGO').value = r.montantGO || '';
+    renderCatPartsInputs(recordParts(r));
     formField('tva').value = r.tauxTVA != null ? r.tauxTVA : '';
     formField('statut').value = r.statut || 'attente';
     formField('description').value = r.description || '';
     updateStatutVisibility();
+    updateRestHint();
     switchTab('data');
     formField('date').focus();
     $('#btn-save-manual').textContent = 'Mettre à jour';
@@ -465,12 +478,45 @@
     const curCat = catSel.value || CAT_RENO;
     catSel.innerHTML = catOptions(curCat);
     if (!Array.from(catSel.options).some(o => o.value === curCat)) catSel.value = CAT_RENO;
-    updateGoVisibility();
+    renderCatPartsInputs();
   }
 
-  function updateGoVisibility() {
-    const goField = $('#go-field');
-    if (goField) goField.classList.toggle('hidden', formField('categorie').value !== CAT_RENO);
+  function renderCatPartsInputs(values) {
+    const wrap = $('#cat-parts');
+    if (!wrap) return;
+    const cur = {};
+    $$('#cat-parts [data-part]').forEach(inp => {
+      const n = U.parseNumber(inp.value);
+      if (n != null && n > 0) cur[inp.dataset.part] = n;
+    });
+    const vals = values && Object.keys(values).length ? values : cur;
+    wrap.innerHTML = settings.categories.map(c => `
+      <div class="field">
+        <label>${esc(c.nom)}</label>
+        <input type="text" inputmode="decimal" data-part="${esc(c.nom)}" value="${vals[c.nom] ? vals[c.nom] : ''}" placeholder="0,00">
+      </div>`).join('');
+  }
+
+  function catPartsFromForm() {
+    const parts = {};
+    let sum = 0;
+    $$('#cat-parts [data-part]').forEach(inp => {
+      const n = U.parseNumber(inp.value);
+      if (n != null && n > 0) { parts[inp.dataset.part] = n; sum += n; }
+    });
+    return { parts, sum: Math.round(sum * 100) / 100 };
+  }
+
+  function updateRestHint() {
+    const hint = $('#cat-parts-hint');
+    if (!hint) return;
+    const ht = U.parseNumber(formField('montant').value) || 0;
+    const { sum } = catPartsFromForm();
+    if (!sum) { hint.textContent = ''; return; }
+    const rest = Math.round((ht - sum) * 100) / 100;
+    hint.textContent = rest === 0 ? 'Montant HT entièrement réparti.'
+      : rest > 0 ? 'Reste à répartir : ' + U.money(rest)
+      : 'Répartition supérieure au montant HT de ' + U.money(-rest);
   }
 
   function deleteRecord(id) {
@@ -542,16 +588,16 @@
           client: fields.client || '',
           date: fields.date || '',
           montantHT: fields.montantHT != null ? fields.montantHT : '',
-          montantGO: '',
           categorie: CAT_RENO,
+          repartition: {},
           include: true,
           noText: !text || text.replace(/\s/g, '').length < 10
         });
       } catch (err) {
         console.error(err);
         pdfCandidates.push({
-          fileName: file.name, client: '', date: '', montantHT: '', montantGO: '',
-          categorie: CAT_RENO,
+          fileName: file.name, client: '', date: '', montantHT: '',
+          categorie: CAT_RENO, repartition: {},
           include: true, noText: true
         });
       }
@@ -579,8 +625,9 @@
             <input type="date" data-idx="${i}" data-field="date" value="${c.date || ''}"></div>
           <div class="field"><label>Montant HT *</label>
             <input type="text" inputmode="decimal" data-idx="${i}" data-field="montantHT" value="${c.montantHT}" placeholder="0,00"></div>
-          <div class="field ${c.categorie !== CAT_RENO ? 'hidden' : ''}" data-go-for="${i}"><label>Dont Gros-Œuvre (€)</label>
-            <input type="text" inputmode="decimal" data-idx="${i}" data-field="montantGO" value="${c.montantGO}" placeholder="0,00"></div>
+          ${settings.categories.map(c2 => `
+          <div class="field"><label>${esc(c2.nom)}</label>
+            <input type="text" inputmode="decimal" data-idx="${i}" data-field="part" data-part="${esc(c2.nom)}" value="${c.repartition && c.repartition[c2.nom] ? c.repartition[c2.nom] : ''}" placeholder="0,00"></div>`).join('')}
           <div class="field"><label>Catégorie</label>
             <select data-idx="${i}" data-field="categorie">${catOptions(c.categorie)}</select></div>
         </div>
@@ -602,7 +649,12 @@
         client: (c.client || '').trim(),
         categorie: (c.categorie || '').trim() || CAT_RENO,
         montantHT: ht,
-        montantGO: (c.categorie || CAT_RENO) === CAT_RENO ? (U.parseNumber(c.montantGO) || 0) : 0,
+        montantGO: 0,
+        repartition: Object.entries(c.repartition || {}).reduce((acc, [k, v]) => {
+          const n = U.parseNumber(v);
+          if (n != null && n > 0) acc[k] = n;
+          return acc;
+        }, {}),
         tauxTVA: settings.defaultTVA,
         statut: '',
         description: 'Importé de : ' + c.fileName
@@ -808,7 +860,7 @@
       lines.push([
         r.date, r.type, r.numero, r.client, r.categorie,
         (r.montantHT != null ? r.montantHT.toFixed(2) : ''),
-        (r.montantGO || 0).toFixed(2),
+        (recordParts(r)[CAT_GO] || 0).toFixed(2),
         (r.tauxTVA != null ? r.tauxTVA : ''),
         ttc(r).toFixed(2), r.statut, r.description
       ].map(v => {
@@ -1057,10 +1109,10 @@
           sel.value = CAT_RENO;
         }
         refreshAll();
-      } else {
-        updateGoVisibility();
       }
     });
+    $('#cat-parts').addEventListener('input', updateRestHint);
+    formField('montant').addEventListener('input', updateRestHint);
     $('#btn-cancel-edit').addEventListener('click', resetForm);
 
     $('#data-tbody').addEventListener('click', e => {
@@ -1111,11 +1163,14 @@
         refreshFilters();
         return;
       }
-      c[field] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
-      if (field === 'categorie') {
-        const goWrap = $('#pdf-list [data-go-for="' + idx + '"]');
-        if (goWrap) goWrap.classList.toggle('hidden', c.categorie !== CAT_RENO);
+      if (field === 'part') {
+        c.repartition = c.repartition || {};
+        const n = U.parseNumber(e.target.value);
+        if (n != null && n > 0) c.repartition[e.target.dataset.part] = n;
+        else delete c.repartition[e.target.dataset.part];
+        return;
       }
+      c[field] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     };
     $('#pdf-list').addEventListener('input', onPdfField);
     $('#pdf-list').addEventListener('change', onPdfField);

@@ -25,17 +25,17 @@ Cliquez sur **📄 Importer PDF / Excel** et sélectionnez un ou plusieurs PDF d
 
 - L'application extrait automatiquement le **nom du client**, la **date** et le **montant HT**
   (lecture du texte du PDF, sans aucune dépendance extérieure).
-- Une fenêtre de vérification s'ouvre : **tout est modifiable** (client, date, montant, part de gros-œuvre)
+- Une fenêtre de vérification s'ouvre : **tout est modifiable** (client, date, montant, répartition par catégorie)
   et chaque PDF peut être décoché ou retiré de l'import.
-- Par défaut, **le montant entier part en CA HT Rénovation**. Si la facture comprend une part de gros-œuvre,
-  remplissez la case **« Dont Gros-Œuvre (€) »** : ce montant est **retranché du CA HT Rénovation**.
+- Par défaut, **le montant entier part dans la catégorie choisie** (Rénovation par défaut). Remplissez
+  **une case par catégorie** pour répartir le montant HT entre Rénovation, Gros-Œuvre et vos catégories.
 - Si un PDF est scanné (image sans texte), il est signalé : complétez simplement les champs à la main.
 
 ## 📊 CA Rénovation vs CA Gros-Œuvre
 
 - **CA HT total** = somme des montants HT des factures (et devis acceptés si l'option est active).
-- **CA HT Gros-Œuvre** = somme des montants saisis dans « Dont Gros-Œuvre ».
-- **CA HT Rénovation** = CA HT total − CA HT Gros-Œuvre.
+- **CA HT par catégorie** = somme des montants répartis sur chaque catégorie (case « Rénovation »,
+  « Gros-Œuvre », etc.). Sans répartition, le montant entier va dans la catégorie de la ligne.
 
 Le tableau de bord affiche ces trois KPI, un graphique mensuel à deux séries (Rénovation / Gros-Œuvre),
 une répartition en anneau et l'évolution annuelle. Le filtre **Catégorie** du tableau de bord
@@ -58,7 +58,8 @@ Dans l'onglet *Données & import*, la carte **« Catégories »** permet de :
 
 Elles sont utilisées partout :
 
-- **Formulaire d'ajout manuel** : la case « Dont Gros-Œuvre » n'apparaît que pour la catégorie Rénovation.
+- **Formulaire d'ajout manuel** : une case de répartition par catégorie permet de dispatcher le montant HT ;
+  un indicateur affiche le reste à répartir.
 - **Import PDF** : chaque facture reçoit sa catégorie (Rénovation par défaut) dans la fenêtre de vérification.
 - **Import CSV / Excel** : colonne `Catégorie` reconnue automatiquement (une éventuelle colonne
   `Sous-catégorie` d'un ancien export est rattachée à la catégorie) ; les catégories inconnues sont

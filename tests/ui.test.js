@@ -69,10 +69,12 @@ async function main() {
   field('client').value = 'Client Test';
   field('categorie').value = 'Rénovation';
   field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
-  eq($('#go-field').classList.contains('hidden'), false, 'case Gros-Œuvre visible pour Rénovation');
+  eq($('#go-field'), null, 'case Dont G.O. supprimée du formulaire');
+  eq(Array.from($('#cat-parts').querySelectorAll('[data-part]')).length, 3, 'une case de répartition par catégorie');
+  const partInputs = () => Array.from($('#cat-parts').querySelectorAll('[data-part]')).length;
   field('categorie').value = 'Entretien';
   field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
-  eq($('#go-field').classList.contains('hidden'), true, 'case Gros-Œuvre masquée pour une autre catégorie');
+  eq(partInputs(), 3, 'les cases de répartition suivent les catégories');
 
   /* Ajout d'une catégorie et d'une sous-catégorie depuis les menus déroulants */
   window.prompt = () => 'Neuf';
@@ -86,7 +88,12 @@ async function main() {
   field('categorie').value = 'Rénovation';
   field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   field('montant').value = '1 500,50';
-  field('montantGO').value = '300,50';
+  $('#cat-parts [data-part="Gros-Œuvre"]').value = '300,50';
+  $('#cat-parts [data-part="Gros-Œuvre"]').dispatchEvent(new window.Event('input', { bubbles: true }));
+  eq($('#cat-parts-hint').textContent.includes('Reste à répartir'), true, 'indicateur de répartition restante');
+  $('#cat-parts [data-part="Rénovation"]').value = '1 200';
+  $('#cat-parts [data-part="Rénovation"]').dispatchEvent(new window.Event('input', { bubbles: true }));
+  eq($('#cat-parts-hint').textContent.includes('entièrement réparti'), true, 'répartition complète détectée');
   field('tva').value = '20';
   $('#manual-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await new Promise(r => setTimeout(r, 20));
@@ -167,10 +174,10 @@ async function main() {
   eq(pdfHT.value, '4500', 'PDF: montant HT extrait');
   pdfHT.value = '4500,50';
   pdfHT.dispatchEvent(new window.Event('input', { bubbles: true }));
-  const pdfGO = $('#pdf-list input[data-field="montantGO"]');
+  const pdfGO = $('#pdf-list input[data-part="Gros-Œuvre"]');
   pdfGO.value = '1500';
   pdfGO.dispatchEvent(new window.Event('input', { bubbles: true }));
-  eq($('#pdf-list [data-go-for="0"]').classList.contains('hidden'), false, 'case Gros-Œuvre visible dans la modale PDF');
+  eq($('#pdf-list input[data-part="Rénovation"]') != null, true, 'cases de répartition par catégorie dans la modale PDF');
   eq($('#pdf-list select[data-field="sousCategorie"]'), null, 'menu Sous-catégorie absent de la modale PDF');
   $('#pdf-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 50));

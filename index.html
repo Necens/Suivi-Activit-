@@ -198,9 +198,9 @@
             <label>Montant HT *</label>
             <input type="text" name="montant" inputmode="decimal" placeholder="1500,00" required>
           </div>
-          <div class="field" id="go-field">
-            <label>Dont Gros-Œuvre (€)</label>
-            <input type="text" name="montantGO" inputmode="decimal" placeholder="0,00">
+          <div class="cat-parts" id="cat-parts"></div>
+          <div class="field wide">
+            <p class="hint" id="cat-parts-hint"></p>
           </div>
           <div class="field">
             <label>TVA (%)</label>
@@ -223,7 +223,7 @@
             <button type="button" class="btn hidden" id="btn-cancel-edit">Annuler la modification</button>
           </div>
         </form>
-        <p class="hint">Le montant saisi dans « Dont Gros-Œuvre » est déduit du CA HT Rénovation : le reste va en Rénovation.</p>
+        <p class="hint">Répartissez le montant HT entre les catégories : chaque case alimente le CA HT de la catégorie correspondante. Laissez tout dans une seule catégorie si la facture ne concerne qu'un métier.</p>
       </div>
 
       <div class="card table-card">

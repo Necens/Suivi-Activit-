@@ -173,6 +173,8 @@ select:focus, input:focus { outline: 2px solid #bfdbfe; border-color: var(--prim
 .kpi-main { grid-column: span 2; }
 .kpi-main .kpi-value { font-size: 32px; }
 
+.cat-parts { display: contents; }
+
 .kpi-delta {
   display: inline-block;
   margin-top: 8px;
