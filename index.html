@@ -63,12 +63,20 @@
           </select>
         </div>
         <div class="filter">
-          <label>Catégorie</label>
+          <label>Rénovation / G.O.</label>
           <select id="f-categorie">
             <option value="all">Toutes</option>
             <option value="reno">Rénovation</option>
             <option value="go">Gros-Œuvre</option>
           </select>
+        </div>
+        <div class="filter">
+          <label>Catégorie</label>
+          <select id="f-cat"><option value="all">Toutes</option></select>
+        </div>
+        <div class="filter">
+          <label>Sous-catégorie</label>
+          <select id="f-sub"><option value="all">Toutes</option></select>
         </div>
         <div class="filter">
           <label>Type</label>
@@ -113,13 +121,18 @@
 
       <div class="chart-grid two">
         <div class="card chart-card">
+          <h3>Répartition par catégorie</h3>
+          <canvas id="chart-categories"></canvas>
+        </div>
+        <div class="card chart-card">
           <h3>Top 5 clients (CA HT)</h3>
           <canvas id="chart-clients"></canvas>
         </div>
-        <div class="card chart-card">
-          <h3>Évolution annuelle</h3>
-          <canvas id="chart-years"></canvas>
-        </div>
+      </div>
+
+      <div class="card chart-card">
+        <h3>Évolution annuelle</h3>
+        <canvas id="chart-years"></canvas>
       </div>
     </section>
 
@@ -168,6 +181,17 @@
       </div>
 
       <div class="card">
+        <h3>Catégories &amp; sous-catégories</h3>
+        <div class="cat-add-row">
+          <input type="text" id="new-cat" placeholder="Nouvelle catégorie (ex. Maçonnerie, Peinture…)">
+          <button class="btn primary" id="btn-add-cat">＋ Ajouter la catégorie</button>
+        </div>
+        <div id="cat-list" class="cat-list"></div>
+        <p class="hint">Les catégories alimentent les filtres, le formulaire, l'import PDF et l'import CSV.
+          Supprimer une catégorie ne modifie pas les lignes déjà enregistrées.</p>
+      </div>
+
+      <div class="card">
         <h3 id="form-title">Ajout manuel</h3>
         <form id="manual-form" class="form-grid" autocomplete="off">
           <div class="field">
@@ -188,6 +212,14 @@
           <div class="field">
             <label>Client</label>
             <input type="text" name="client" placeholder="Nom du client">
+          </div>
+          <div class="field">
+            <label>Catégorie</label>
+            <select name="categorie"><option value="">—</option></select>
+          </div>
+          <div class="field">
+            <label>Sous-catégorie</label>
+            <select name="sousCategorie"><option value="">—</option></select>
           </div>
           <div class="field">
             <label>Montant HT *</label>
@@ -224,7 +256,7 @@
       <div class="card table-card">
         <div class="table-head">
           <h3>Lignes enregistrées</h3>
-          <input type="search" id="f-search" placeholder="🔍 Rechercher (client, n°, description…)">
+          <input type="search" id="f-search" placeholder="🔍 Rechercher (client, n°, catégorie…)">
           <span id="table-count" class="hint"></span>
         </div>
         <div class="table-scroll">
@@ -235,6 +267,8 @@
                 <th data-sort="type">Type</th>
                 <th>N°</th>
                 <th>Client</th>
+                <th data-sort="categorie">Catégorie</th>
+                <th data-sort="sousCategorie">Sous-cat.</th>
                 <th data-sort="montantHT" class="num">Montant HT</th>
                 <th data-sort="montantGO" class="num">Dont G.O.</th>
                 <th class="num">CA Rénovation</th>

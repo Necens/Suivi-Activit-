@@ -469,3 +469,43 @@ td.down, .down { color: #b91c1c; font-weight: 600; }
 }
 
 .pdf-fields input { font-size: 13.5px; }
+
+/* ---------- Catégories & sous-catégories ---------- */
+
+.cat-add-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.cat-add-row input { min-width: 260px; }
+
+.cat-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.cat-item { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+
+.cat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+.cat-subs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+
+.sub-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.sub-chip button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 11px;
+  color: #1d4ed8;
+  padding: 0;
+}
+
+.cat-add-sub { display: flex; gap: 6px; }
+.cat-add-sub input { flex: 1; font-size: 13px; padding: 6px 8px; }

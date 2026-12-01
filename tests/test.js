@@ -105,26 +105,28 @@ const csvText = fs.readFileSync(path.join(__dirname, '..', 'assets', 'modele-imp
 eq(U.detectDelimiter(csvText), ';', 'séparateur ;');
 const rows = U.parseCSV(csvText);
 eq(rows.length, 4, '4 lignes');
-eq(rows[0], ['Date', 'Type', 'Numéro', 'Client', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'], 'en-têtes');
+eq(rows[0], ['Date', 'Type', 'Numéro', 'Client', 'Catégorie', 'Sous-catégorie', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'], 'en-têtes');
 eq(U.parseCSV('a,"b;c"\nd,e\n').length, 2, 'guillemets + ; dans champ');
 eq(U.parseCSV('a,"multi\nligne",c\n').length, 1, 'retour à la ligne dans guillemets');
 
 console.log('--- mapping des colonnes ---');
 const mapping = I.mapHeaders(rows[0]);
-eq(mapping, { '0': 'date', '1': 'type', '2': 'numero', '3': 'client', '4': 'montantHT', '5': 'montantGO', '6': 'tauxTVA', '7': 'montantTTC', '8': 'statut', '9': 'description' }, 'modèle CSV');
+eq(mapping, { '0': 'date', '1': 'type', '2': 'numero', '3': 'client', '4': 'categorie', '5': 'sousCategorie', '6': 'montantHT', '7': 'montantGO', '8': 'tauxTVA', '9': 'montantTTC', '10': 'statut', '11': 'description' }, 'modèle CSV');
 eq(I.mapHeaders(['Date', 'Total HT', 'Montant TTC', 'TVA', 'Nom client', 'Libellé']),
   { '0': 'date', '1': 'montantHT', '2': 'montantTTC', '3': 'tauxTVA', '4': 'client', '5': 'description' }, 'variantes');
 eq(I.mapHeaders(['DATE FACTURE', 'N° PIECE', 'TIERS', 'NATURE', 'MONTANT']), { '0': 'date', '1': 'numero', '2': 'client', '3': 'type', '4': 'montantHT' }, 'majuscules/variantes');
 eq(I.mapHeaders(['Date', 'Dont GO', 'Total HT']), { '0': 'date', '1': 'montantGO', '2': 'montantHT' }, 'colonne Dont GO');
+eq(I.mapHeaders(['Date', 'Activité', 'Sous-catégorie', 'Montant HT']), { '0': 'date', '1': 'categorie', '2': 'sousCategorie', '3': 'montantHT' }, 'colonnes catégorie/sous-catégorie');
 
 console.log('--- rowsToRecords ---');
 const { records, errors } = I.rowsToRecords(rows, mapping, 0, { defaultTVA: 20 });
 eq(errors.length, 0, 'aucune erreur');
 eq(records.length, 3, '3 enregistrements');
-eq(records[0], { date: '2025-01-15', type: 'facture', numero: 'FA-2025-001', client: 'M. Dupont', montantHT: 4500, montantTTC: 5400, tauxTVA: 20, montantGO: 1500, statut: '', description: 'Extension terrasse + gros œuvre' }, 'facture 1 avec part gros-œuvre');
+eq(records[0], { date: '2025-01-15', type: 'facture', numero: 'FA-2025-001', client: 'M. Dupont', categorie: 'Maçonnerie', sousCategorie: 'Terrasse', montantHT: 4500, montantTTC: 5400, tauxTVA: 20, montantGO: 1500, statut: '', description: 'Extension terrasse + gros œuvre' }, 'facture 1 avec catégorie et part gros-œuvre');
 eq(records[1].statut, 'accepte', 'devis accepté');
 eq(records[1].type, 'devis', 'type devis');
 eq(records[1].montantGO, 0, 'devis sans gros-œuvre');
+eq(records[1].categorie, 'Peinture', 'devis avec catégorie');
 
 console.log('--- lecture .xlsx ---');
 X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
@@ -143,6 +145,7 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     eq(res.records[0].type, 'facture', 'xlsx: type facture');
     eq(res.records[0].statut, 'accepte', 'xlsx: statut accepté');
     eq(res.records[0].montantGO, 0, 'xlsx: gros-œuvre par défaut 0');
+    eq(res.records[0].categorie, 'Maçonnerie', 'xlsx: catégorie depuis Activité');
     eq(res.records[2].type, 'devis', 'xlsx: type devis');
     eq(res.records[2].montantHT, 1200, 'xlsx: montant');
 
@@ -165,6 +168,7 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     eq(xlsRecs.records.length, 3, 'xls: 3 enregistrements');
     eq(xlsRecs.records[0].montantHT, 4500, 'xls: montant RK entier');
     eq(xlsRecs.records[0].montantGO, 0, 'xls: gros-œuvre par défaut 0');
+    eq(xlsRecs.records[0].categorie, 'Maçonnerie', 'xls: catégorie depuis Activité');
     eq(xlsRecs.records[2].type, 'devis', 'xls: type devis');
     eq(xlsRecs.records[2].statut, 'accepte', 'xls: statut accepté');
 
