@@ -66,10 +66,6 @@
           <label>Catégorie</label>
           <select id="f-categorie"><option value="all">Toutes</option></select>
         </div>
-        <div class="filter">
-          <label>Sous-catégorie</label>
-          <select id="f-sub"><option value="all">Toutes</option></select>
-        </div>
       </div>
 
       <div class="kpi-grid">
@@ -165,15 +161,15 @@
       </div>
 
       <div class="card">
-        <h3>Catégories &amp; sous-catégories</h3>
+        <h3>Catégories</h3>
         <div class="cat-add-row">
           <input type="text" id="new-cat" placeholder="Nouvelle catégorie (ex. Maçonnerie, Peinture…)">
           <button class="btn primary" id="btn-add-cat">＋ Ajouter la catégorie</button>
         </div>
         <div id="cat-list" class="cat-list"></div>
         <p class="hint">Ces catégories composent le menu déroulant « Catégorie » — Rénovation et Gros-Œuvre
-          sont fournies et ne peuvent pas être supprimées. Créez des sous-catégories dans chaque catégorie ;
-          elles alimentent les filtres, le formulaire, l'import PDF et l'import CSV.</p>
+          sont fournies et ne peuvent pas être supprimées. Elles alimentent les filtres, le formulaire,
+          l'import PDF, les graphiques et l'export.</p>
       </div>
 
       <div class="card">
@@ -201,10 +197,6 @@
           <div class="field">
             <label>Catégorie</label>
             <select name="categorie"><option value="Rénovation">Rénovation</option></select>
-          </div>
-          <div class="field">
-            <label>Sous-catégorie</label>
-            <select name="sousCategorie"><option value="">—</option></select>
           </div>
           <div class="field">
             <label>Montant HT *</label>
@@ -253,11 +245,8 @@
                 <th>N°</th>
                 <th>Client</th>
                 <th data-sort="categorie">Catégorie</th>
-                <th data-sort="sousCategorie">Sous-cat.</th>
                 <th data-sort="montantHT" class="num">Montant HT</th>
                 <th data-sort="montantGO" class="num">Dont G.O.</th>
-                <th class="num">TVA</th>
-                <th>Statut</th>
                 <th></th>
               </tr>
             </thead>

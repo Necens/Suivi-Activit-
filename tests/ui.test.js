@@ -51,14 +51,10 @@ async function main() {
   eq(window.__errors, [], 'aucune erreur JS au chargement');
   eq(visible('#empty-state'), true, 'état vide affiché');
 
-  /* Catégories : sous-catégorie dans Rénovation, catégorie personnalisée */
+  /* Catégories : Rénovation et Gros-Œuvre fournies, catégorie personnalisée */
   eq($('#f-categorie').innerHTML.includes('Rénovation') && $('#f-categorie').innerHTML.includes('Gros-Œuvre'),
     true, 'menu Catégorie : Rénovation et Gros-Œuvre présentes');
-  const subInput = $('#cat-list input[data-new-sub="0"]');
-  subInput.value = 'Terrasse';
-  $('#cat-list [data-add-sub="0"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-  await new Promise(r => setTimeout(r, 20));
-  eq($('#cat-list').textContent.includes('Terrasse'), true, 'sous-catégorie créée dans Rénovation');
+  eq($('#f-sub'), null, 'menu Sous-catégorie supprimé');
   $('#new-cat').value = 'Entretien';
   $('#btn-add-cat').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
@@ -72,8 +68,6 @@ async function main() {
   field('client').value = 'Client Test';
   field('categorie').value = 'Rénovation';
   field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
-  eq(field('sousCategorie').innerHTML.includes('Terrasse'), true, 'sous-catégories liées à la catégorie');
-  field('sousCategorie').value = 'Terrasse';
   eq($('#go-field').classList.contains('hidden'), false, 'case Gros-Œuvre visible pour Rénovation');
   field('categorie').value = 'Entretien';
   field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
@@ -87,18 +81,9 @@ async function main() {
   eq(field('categorie').value, 'Neuf', 'catégorie créée depuis le menu déroulant');
   eq($('#f-categorie').innerHTML.includes('Neuf'), true, 'nouvelle catégorie présente dans les filtres');
   eq($('#cat-list').textContent.includes('Neuf'), true, 'nouvelle catégorie visible dans la gestion');
-  window.prompt = () => 'Salle de bain';
-  field('categorie').value = 'Rénovation';
-  field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
-  field('sousCategorie').value = '__add__';
-  field('sousCategorie').dispatchEvent(new window.Event('change', { bubbles: true }));
-  await new Promise(r => setTimeout(r, 20));
-  eq(field('sousCategorie').value, 'Salle de bain', 'sous-catégorie créée depuis le menu déroulant');
-  eq($('#cat-list').textContent.includes('Salle de bain'), true, 'sous-catégorie rattachée à Rénovation');
 
   field('categorie').value = 'Rénovation';
   field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
-  field('sousCategorie').value = 'Terrasse';
   field('montant').value = '1 500,50';
   field('montantGO').value = '300,50';
   field('tva').value = '20';
@@ -124,8 +109,8 @@ async function main() {
   eq($('#import-file-name').textContent, 'modele-import.csv', 'nom de fichier affiché');
   eq($('#map-date').value, '0', 'colonne Date auto-détectée');
   eq($('#map-categorie').value, '4', 'colonne Catégorie auto-détectée');
-  eq($('#map-montantHT').value, '6', 'colonne Montant HT auto-détectée');
-  eq($('#map-montantGO').value, '7', 'colonne Dont Gros-Œuvre auto-détectée');
+  eq($('#map-montantHT').value, '5', 'colonne Montant HT auto-détectée');
+  eq($('#map-montantGO').value, '6', 'colonne Dont Gros-Œuvre auto-détectée');
   eq($('#import-confirm').disabled, false, 'bouton Importer actif');
   $('#import-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 50));
@@ -147,14 +132,6 @@ async function main() {
   await new Promise(r => setTimeout(r, 20));
   eq($('#f-categorie').innerHTML.includes('Travaux'), true, 'catégorie ajoutée depuis le filtre');
   eq($('#f-categorie').value, 'all', 'filtre réinitialisé après création');
-  $('#f-categorie').value = 'Rénovation';
-  $('#f-categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
-  await new Promise(r => setTimeout(r, 20));
-  window.prompt = () => 'Cuisine';
-  $('#f-sub').value = '__add__';
-  $('#f-sub').dispatchEvent(new window.Event('change', { bubbles: true }));
-  await new Promise(r => setTimeout(r, 20));
-  eq($('#cat-list').textContent.includes('Cuisine'), true, 'sous-catégorie ajoutée depuis le filtre');
   $('#f-categorie').value = 'all';
   $('#f-categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
@@ -192,11 +169,8 @@ async function main() {
   const pdfGO = $('#pdf-list input[data-field="montantGO"]');
   pdfGO.value = '1500';
   pdfGO.dispatchEvent(new window.Event('input', { bubbles: true }));
-  const pdfSub = $('#pdf-list select[data-field="sousCategorie"]');
-  eq(pdfSub.innerHTML.includes('Terrasse'), true, 'sous-catégories de Rénovation dans la modale PDF');
-  pdfSub.value = 'Terrasse';
-  pdfSub.dispatchEvent(new window.Event('change', { bubbles: true }));
   eq($('#pdf-list [data-go-for="0"]').classList.contains('hidden'), false, 'case Gros-Œuvre visible dans la modale PDF');
+  eq($('#pdf-list select[data-field="sousCategorie"]'), null, 'menu Sous-catégorie absent de la modale PDF');
   $('#pdf-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 50));
   eq(visible('#modal-pdf'), false, 'modale PDF fermée après confirmation');

@@ -9,7 +9,7 @@
 
   let records = [];
   let settings = { includeDevis: true, defaultTVA: 20 };
-  let filters = { year: 'all', month: 'all', categorie: 'all', sub: 'all', type: 'all', search: '' };
+  let filters = { year: 'all', month: 'all', categorie: 'all', type: 'all', search: '' };
   let compareYears = [];
   let editingId = null;
   let pendingImport = null;
@@ -43,16 +43,14 @@
 
   /* ---------- Catégories & sous-catégories ---------- */
 
-  function ensureCategory(nom, sous) {
+  function ensureCategory(nom) {
     nom = String(nom || '').trim();
     if (!nom) return null;
     let cat = settings.categories.find(c => c.nom === nom);
     if (!cat) {
-      cat = { nom, sousCategories: [] };
+      cat = { nom };
       settings.categories.push(cat);
     }
-    sous = String(sous || '').trim();
-    if (sous && !cat.sousCategories.includes(sous)) cat.sousCategories.push(sous);
     return cat;
   }
 
@@ -62,22 +60,6 @@
     return '<option value="">—</option>' + settings.categories.map(c =>
       `<option value="${esc(c.nom)}" ${c.nom === selected ? 'selected' : ''}>${esc(c.nom)}</option>`).join('')
       + `<option value="${ADD_OPT}">＋ Ajouter une catégorie…</option>`;
-  }
-
-  function subOptions(catNom, selected) {
-    const cat = settings.categories.find(c => c.nom === catNom);
-    const subs = cat ? cat.sousCategories
-      : Array.from(new Set(settings.categories.flatMap(c => c.sousCategories)));
-    return '<option value="">—</option>' + subs.map(s =>
-      `<option value="${esc(s)}" ${s === selected ? 'selected' : ''}>${esc(s)}</option>`).join('')
-      + `<option value="${ADD_OPT}">＋ Ajouter une sous-catégorie…</option>`;
-  }
-
-  function subFilterOptions(catNom, selected) {
-    const cat = settings.categories.find(c => c.nom === catNom);
-    const subs = cat ? cat.sousCategories
-      : Array.from(new Set(settings.categories.flatMap(c => c.sousCategories)));
-    return subs.map(s => `<option value="${esc(s)}" ${s === selected ? 'selected' : ''}>${esc(s)}</option>`).join('');
   }
 
   /* ---------- Persistance ---------- */
@@ -92,27 +74,22 @@
       }
     } catch (e) { console.error('Lecture des données impossible', e); }
     if (!Array.isArray(settings.categories)) settings.categories = [];
-    const renoCat = settings.categories.find(c => c.nom === CAT_RENO) || { nom: CAT_RENO, sousCategories: [] };
-    const goCat = settings.categories.find(c => c.nom === CAT_GO) || { nom: CAT_GO, sousCategories: [] };
-    settings.categories.filter(c => c.nom !== CAT_RENO && c.nom !== CAT_GO).forEach(c => {
-      [c.nom].concat(c.sousCategories || []).forEach(s => {
-        if (!renoCat.sousCategories.includes(s)) renoCat.sousCategories.push(s);
-      });
-    });
-    settings.categories = [renoCat, goCat];
+    if (!settings.categories.some(c => c.nom === CAT_RENO)) settings.categories.unshift({ nom: CAT_RENO });
+    if (!settings.categories.some(c => c.nom === CAT_GO)) settings.categories.splice(1, 0, { nom: CAT_GO });
+    settings.categories.forEach(c => { delete c.sousCategories; });
     records.forEach(r => {
       if (r.montantGO == null) r.montantGO = 0;
       if (r.activite) {
-        if (!r.sousCategorie) r.sousCategorie = r.activite;
+        if (!r.categorie) r.categorie = r.activite;
         delete r.activite;
       }
-      const cat = String(r.categorie || '').trim();
-      if (!cat || !settings.categories.some(c => c.nom === cat)) {
-        if (cat && !renoCat.sousCategories.includes(cat)) renoCat.sousCategories.push(cat);
-        r.categorie = CAT_RENO;
+      const sub = String(r.sousCategorie || '').trim();
+      if (sub) {
+        r.categorie = sub;
+        delete r.sousCategorie;
       }
-      if (r.sousCategorie == null) r.sousCategorie = '';
-      ensureCategory(r.categorie, r.sousCategorie);
+      r.categorie = String(r.categorie || '').trim() || CAT_RENO;
+      ensureCategory(r.categorie);
     });
   }
 
@@ -141,11 +118,10 @@
       if (filters.year !== 'all' && r.date.slice(0, 4) !== filters.year) return false;
       if (filters.month !== 'all' && +r.date.slice(5, 7) !== +filters.month) return false;
       if (filters.categorie !== 'all' && !(recordParts(r)[filters.categorie] > 0)) return false;
-      if (filters.sub !== 'all' && r.sousCategorie !== filters.sub) return false;
       if (filters.type !== 'all' && r.type !== filters.type) return false;
       if (filters.search) {
         const q = filters.search.toLowerCase();
-        const hay = [r.client, r.numero, r.categorie, r.sousCategorie, r.description].join(' ').toLowerCase();
+        const hay = [r.client, r.numero, r.categorie, r.description].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -363,7 +339,7 @@
     $('#table-count').textContent = list.length + ' ligne' + (list.length > 1 ? 's' : '');
     const body = $('#data-tbody');
     if (!list.length) {
-      body.innerHTML = '<tr><td colspan="11" class="empty-cell">Aucune ligne. Importez des PDF de factures ou ajoutez une saisie manuelle.</td></tr>';
+      body.innerHTML = '<tr><td colspan="8" class="empty-cell">Aucune ligne. Importez des PDF de factures ou ajoutez une saisie manuelle.</td></tr>';
       return;
     }
     body.innerHTML = list.map(r => `
@@ -373,23 +349,13 @@
         <td>${esc(r.numero)}</td>
         <td>${esc(r.client)}</td>
         <td>${esc(r.categorie)}</td>
-        <td>${esc(r.sousCategorie)}</td>
         <td class="num">${U.money(r.montantHT || 0)}</td>
         <td class="num">${r.montantGO ? U.money(r.montantGO) : '—'}</td>
-        <td class="num">${r.tauxTVA != null ? U.pct(r.tauxTVA) : '—'}</td>
-        <td>${statutLabel(r)}</td>
         <td class="row-actions">
           <button class="icon-btn edit" title="Modifier">✏️</button>
           <button class="icon-btn del" title="Supprimer">🗑️</button>
         </td>
       </tr>`).join('');
-  }
-
-  function statutLabel(r) {
-    if (r.type !== 'devis') return '<span class="tag facture">Comptabilisée</span>';
-    if (r.statut === 'accepte') return '<span class="tag accepte">Accepté</span>';
-    if (r.statut === 'refuse') return '<span class="tag refuse">Refusé</span>';
-    return '<span class="tag attente">En attente</span>';
   }
 
   function formatDateFr(iso) {
@@ -416,14 +382,13 @@
       numero: formField('numero').value.trim(),
       client: formField('client').value.trim(),
       categorie: formField('categorie').value || CAT_RENO,
-      sousCategorie: formField('sousCategorie').value,
       montantHT: ht,
       montantGO: formField('categorie').value === CAT_RENO ? (U.parseNumber(formField('montantGO').value) || 0) : 0,
       tauxTVA: U.parseNumber(formField('tva').value),
       statut: typeSelect().value === 'devis' ? formField('statut').value : '',
       description: formField('description').value.trim()
     };
-    ensureCategory(rec.categorie, rec.sousCategorie);
+    ensureCategory(rec.categorie);
     if (editingId) {
       const idx = records.findIndex(r => r.id === editingId);
       if (idx >= 0) records[idx] = rec;
@@ -458,8 +423,6 @@
     formField('numero').value = r.numero || '';
     formField('client').value = r.client || '';
     formField('categorie').value = r.categorie || CAT_RENO;
-    formField('sousCategorie').innerHTML = subOptions(r.categorie, r.sousCategorie);
-    formField('sousCategorie').value = r.sousCategorie || '';
     updateGoVisibility();
     formField('montant').value = r.montantHT != null ? r.montantHT : '';
     formField('montantGO').value = r.montantGO || '';
@@ -479,13 +442,11 @@
   }
 
   function populateFormCategoryOptions() {
-    const catSel = formField('categorie'), subSel = formField('sousCategorie');
-    if (!catSel || !subSel) return;
-    const curCat = catSel.value || CAT_RENO, curSub = subSel.value;
+    const catSel = formField('categorie');
+    if (!catSel) return;
+    const curCat = catSel.value || CAT_RENO;
     catSel.innerHTML = catOptions(curCat);
     if (!Array.from(catSel.options).some(o => o.value === curCat)) catSel.value = CAT_RENO;
-    subSel.innerHTML = subOptions(catSel.value, curSub);
-    if (!Array.from(subSel.options).some(o => o.value === curSub)) subSel.value = '';
     updateGoVisibility();
   }
 
@@ -565,7 +526,6 @@
           montantHT: fields.montantHT != null ? fields.montantHT : '',
           montantGO: '',
           categorie: CAT_RENO,
-          sousCategorie: '',
           include: true,
           noText: !text || text.replace(/\s/g, '').length < 10
         });
@@ -573,7 +533,7 @@
         console.error(err);
         pdfCandidates.push({
           fileName: file.name, client: '', date: '', montantHT: '', montantGO: '',
-          categorie: CAT_RENO, sousCategorie: '',
+          categorie: CAT_RENO,
           include: true, noText: true
         });
       }
@@ -605,8 +565,6 @@
             <input type="text" inputmode="decimal" data-idx="${i}" data-field="montantGO" value="${c.montantGO}" placeholder="0,00"></div>
           <div class="field"><label>Catégorie</label>
             <select data-idx="${i}" data-field="categorie">${catOptions(c.categorie)}</select></div>
-          <div class="field"><label>Sous-catégorie</label>
-            <select data-idx="${i}" data-field="sousCategorie">${subOptions(c.categorie, c.sousCategorie)}</select></div>
         </div>
       </div>`).join('');
   }
@@ -625,14 +583,13 @@
         numero: '',
         client: (c.client || '').trim(),
         categorie: (c.categorie || '').trim() || CAT_RENO,
-        sousCategorie: (c.sousCategorie || '').trim(),
         montantHT: ht,
         montantGO: (c.categorie || CAT_RENO) === CAT_RENO ? (U.parseNumber(c.montantGO) || 0) : 0,
         tauxTVA: settings.defaultTVA,
         statut: '',
         description: 'Importé de : ' + c.fileName
       });
-      ensureCategory(c.categorie, c.sousCategorie);
+      ensureCategory(c.categorie);
       added++;
     }
     closeModal('#modal-pdf');
@@ -660,7 +617,6 @@
     ['numero', 'N° pièce'],
     ['client', 'Client'],
     ['categorie', 'Catégorie'],
-    ['sousCategorie', 'Sous-catégorie'],
     ['statut', 'Statut'],
     ['description', 'Description']
   ];
@@ -786,12 +742,12 @@
   }
 
   function previewTable(recs, errs) {
-    let html = '<table class="mini-table"><thead><tr><th>Date</th><th>Type</th><th>N°</th><th>Client</th><th>HT</th><th>Dont G.O.</th><th>TTC</th><th>Statut</th></tr></thead><tbody>';
+    let html = '<table class="mini-table"><thead><tr><th>Date</th><th>Type</th><th>N°</th><th>Client</th><th>HT</th><th>Dont G.O.</th><th>TTC</th></tr></thead><tbody>';
     for (const r of recs) {
-      html += `<tr><td>${formatDateFr(r.date)}</td><td>${r.type}</td><td>${esc(r.numero)}</td><td>${esc(r.client)}</td><td class="num">${U.money(r.montantHT || 0)}</td><td class="num">${r.montantGO ? U.money(r.montantGO) : '—'}</td><td class="num">${U.money(ttc(r))}</td><td>${statutLabel(r)}</td></tr>`;
+      html += `<tr><td>${formatDateFr(r.date)}</td><td>${r.type}</td><td>${esc(r.numero)}</td><td>${esc(r.client)}</td><td class="num">${U.money(r.montantHT || 0)}</td><td class="num">${r.montantGO ? U.money(r.montantGO) : '—'}</td><td class="num">${U.money(ttc(r))}</td></tr>`;
     }
     for (const e of errs) {
-      html += `<tr class="err-row"><td colspan="8">Ligne ${e.line} ignorée : ${e.reason}</td></tr>`;
+      html += `<tr class="err-row"><td colspan="7">Ligne ${e.line} ignorée : ${e.reason}</td></tr>`;
     }
     return html + '</tbody></table>';
   }
@@ -805,7 +761,7 @@
     records = records.concat(pendingImport.map(r => Object.assign({ id: U.uid() }, r)));
     pendingImport.forEach(r => {
       r.categorie = r.categorie || CAT_RENO;
-      ensureCategory(r.categorie, r.sousCategorie);
+      ensureCategory(r.categorie);
     });
     save();
     closeModal('#modal-import');
@@ -828,11 +784,11 @@
   }
 
   function exportCSV() {
-    const head = ['Date', 'Type', 'Numéro', 'Client', 'Catégorie', 'Sous-catégorie', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'];
+    const head = ['Date', 'Type', 'Numéro', 'Client', 'Catégorie', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'];
     const lines = [head.join(';')];
     for (const r of filtered()) {
       lines.push([
-        r.date, r.type, r.numero, r.client, r.categorie, r.sousCategorie,
+        r.date, r.type, r.numero, r.client, r.categorie,
         (r.montantHT != null ? r.montantHT.toFixed(2) : ''),
         (r.montantGO || 0).toFixed(2),
         (r.tauxTVA != null ? r.tauxTVA : ''),
@@ -872,11 +828,11 @@
   }
 
   function downloadTemplate() {
-    const head = ['Date', 'Type', 'Numéro', 'Client', 'Catégorie', 'Sous-catégorie', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'];
+    const head = ['Date', 'Type', 'Numéro', 'Client', 'Catégorie', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'];
     const rows = [
-      ['15/01/2025', 'Facture', 'FA-2025-001', 'M. Dupont', 'Maçonnerie', 'Terrasse', '4500,00', '1500,00', '20', '5400,00', '', 'Extension terrasse + gros œuvre'],
-      ['20/01/2025', 'Devis', 'DE-2025-014', 'Mme Martin', 'Peinture', '', '1200,00', '', '20', '1440,00', 'Accepté', 'Rafraîchissement salon'],
-      ['05/02/2025', 'Facture', 'FA-2025-002', 'SCI Bellevue', 'Plomberie', '', '890,50', '', '20', '1068,60', '', 'Réparation fuite']
+      ['15/01/2025', 'Facture', 'FA-2025-001', 'M. Dupont', 'Maçonnerie', '4500,00', '1500,00', '20', '5400,00', '', 'Extension terrasse + gros œuvre'],
+      ['20/01/2025', 'Devis', 'DE-2025-014', 'Mme Martin', 'Peinture', '1200,00', '', '20', '1440,00', 'Accepté', 'Rafraîchissement salon'],
+      ['05/02/2025', 'Facture', 'FA-2025-002', 'SCI Bellevue', 'Plomberie', '890,50', '', '20', '1068,60', '', 'Réparation fuite']
     ];
     download('modele-import-suivi-ca.csv', '\uFEFF' + [head.join(';')].concat(rows.map(r => r.join(';'))).join('\r\n'),
       'text/csv;charset=utf-8');
@@ -886,8 +842,8 @@
   function loadSample() {
     if (records.length && !confirm('Ajouter des données d\'exemple aux données existantes ?')) return;
     const clients = ['M. Dupont', 'Mme Martin', 'SCI Bellevue', 'M. Bernard', 'Mairie de Rennes'];
-    const cats = [['Maçonnerie', ['Terrasse', 'Mur porteur']], ['Peinture', ['Intérieur', 'Extérieur']], ['Plomberie', []], ['Électricité', []]];
-    cats.forEach(([n, subs]) => { ensureCategory(n, ''); subs.forEach(s => ensureCategory(n, s)); });
+    const cats = ['Maçonnerie', 'Peinture', 'Plomberie', 'Électricité'];
+    cats.forEach(n => ensureCategory(n));
     const now = new Date();
     const base = [];
     for (let y = 0; y < 2; y++) {
@@ -904,8 +860,7 @@
             type: 'facture',
             numero: 'FA-' + year + '-' + U.pad2(m) + U.pad2(k + 1),
             client: clients[Math.floor(Math.random() * clients.length)],
-            categorie: cats[Math.floor(Math.random() * cats.length)][0],
-            sousCategorie: '',
+            categorie: cats[Math.floor(Math.random() * cats.length)],
             montantHT: ht,
             montantGO: goShare,
             tauxTVA: 20,
@@ -941,13 +896,6 @@
           <strong>${esc(c.nom)}</strong>
           ${(c.nom === CAT_RENO || c.nom === CAT_GO) ? '' : `<button class="icon-btn del" data-del-cat="${i}" title="Supprimer la catégorie">🗑️</button>`}
         </div>
-        <div class="cat-subs">
-          ${c.sousCategories.map((s, j) => `<span class="sub-chip">${esc(s)}<button data-del-sub="${i}:${j}" title="Retirer la sous-catégorie">✕</button></span>`).join('')}
-        </div>
-        <div class="cat-add-sub">
-          <input type="text" data-new-sub="${i}" placeholder="Nouvelle sous-catégorie…">
-          <button class="btn" data-add-sub="${i}">＋</button>
-        </div>
       </div>`).join('') || '<p class="hint">Aucune catégorie pour l\'instant. Créez-en une ci-dessus (ex. Maçonnerie, Peinture…).</p>';
   }
 
@@ -959,21 +907,11 @@
       toast('Cette catégorie existe déjà.', true);
       return;
     }
-    ensureCategory(nom, '');
+    ensureCategory(nom);
     input.value = '';
     save();
     refreshAll();
     toast('Catégorie ajoutée.');
-  }
-
-  function addSubCategory(catIdx, input) {
-    const nom = input.value.trim();
-    if (!nom) return;
-    ensureCategory(settings.categories[catIdx].nom, nom);
-    input.value = '';
-    save();
-    refreshAll();
-    toast('Sous-catégorie ajoutée.');
   }
 
   /* ---------- Filtres & rafraîchissement ---------- */
@@ -992,10 +930,6 @@
       `<option value="${ADD_OPT}">＋ Ajouter une catégorie…</option>`;
     if (filters.categorie !== 'all' && !settings.categories.some(c => c.nom === filters.categorie)) filters.categorie = 'all';
     catSel.value = filters.categorie;
-    const subSel = $('#f-sub');
-    subSel.innerHTML = '<option value="all">Toutes</option>' + subFilterOptions(filters.categorie === 'all' ? null : filters.categorie, filters.sub) +
-      (filters.categorie === 'all' ? '' : `<option value="${ADD_OPT}">＋ Ajouter une sous-catégorie…</option>`);
-    if (filters.sub !== 'all' && !Array.from(subSel.options).some(o => o.value === filters.sub)) { filters.sub = 'all'; subSel.value = 'all'; }
   }
 
   function refreshAll() {
@@ -1038,7 +972,7 @@
       if (e.target.value === ADD_OPT) {
         const nom = prompt('Nom de la nouvelle catégorie :');
         if (nom && nom.trim()) {
-          ensureCategory(nom.trim(), '');
+          ensureCategory(nom.trim());
           save();
           toast('Catégorie « ' + nom.trim() + ' » ajoutée.');
           renderCategoriesManager();
@@ -1049,25 +983,7 @@
       } else {
         filters.categorie = e.target.value;
       }
-      filters.sub = 'all';
       refreshFilters();
-      renderDashboard();
-      renderTable();
-    });
-    $('#f-sub').addEventListener('change', e => {
-      if (e.target.value === ADD_OPT) {
-        const nom = prompt('Nouvelle sous-catégorie pour « ' + filters.categorie + ' » :');
-        if (nom && nom.trim()) {
-          ensureCategory(filters.categorie, nom.trim());
-          save();
-          toast('Sous-catégorie « ' + nom.trim() + ' » ajoutée à « ' + filters.categorie + ' ».');
-          renderCategoriesManager();
-        }
-        filters.sub = 'all';
-        refreshFilters();
-      } else {
-        filters.sub = e.target.value;
-      }
       renderDashboard();
       renderTable();
     });
@@ -1104,29 +1020,7 @@
         save();
         refreshAll();
         toast('Catégorie supprimée.');
-        return;
       }
-      const delSub = e.target.closest('[data-del-sub]');
-      if (delSub) {
-        const [i, j] = delSub.dataset.delSub.split(':').map(Number);
-        settings.categories[i].sousCategories.splice(j, 1);
-        save();
-        refreshAll();
-        toast('Sous-catégorie retirée.');
-        return;
-      }
-      const addSub = e.target.closest('[data-add-sub]');
-      if (addSub) {
-        const input = $('#cat-list input[data-new-sub="' + addSub.dataset.addSub + '"]');
-        addSubCategory(+addSub.dataset.addSub, input);
-      }
-    });
-    $('#cat-list').addEventListener('keydown', e => {
-      if (e.key !== 'Enter') return;
-      const input = e.target.closest('input[data-new-sub]');
-      if (!input) return;
-      e.preventDefault();
-      addSubCategory(+input.dataset.newSub, input);
     });
 
     $('#manual-form').addEventListener('submit', submitManual);
@@ -1136,7 +1030,7 @@
       if (sel.value === ADD_OPT) {
         const nom = prompt('Nom de la nouvelle catégorie :');
         if (nom && nom.trim()) {
-          ensureCategory(nom.trim(), '');
+          ensureCategory(nom.trim());
           save();
           sel.innerHTML = catOptions(nom.trim());
           sel.value = nom.trim();
@@ -1146,24 +1040,8 @@
         }
         refreshAll();
       } else {
-        formField('sousCategorie').innerHTML = subOptions(sel.value, '');
         updateGoVisibility();
       }
-    });
-    formField('sousCategorie').addEventListener('change', e => {
-      const sel = e.target;
-      if (sel.value !== ADD_OPT) return;
-      const cat = formField('categorie').value || CAT_RENO;
-      const nom = prompt('Nouvelle sous-catégorie pour « ' + cat + ' » :');
-      if (nom && nom.trim()) {
-        ensureCategory(cat, nom.trim());
-        save();
-        sel.innerHTML = subOptions(cat, nom.trim());
-        sel.value = nom.trim();
-      } else {
-        sel.value = '';
-      }
-      refreshAll();
     });
     $('#btn-cancel-edit').addEventListener('click', resetForm);
 
@@ -1204,20 +1082,11 @@
         if (field === 'categorie') {
           const nom = prompt('Nom de la nouvelle catégorie :');
           if (nom && nom.trim()) {
-            ensureCategory(nom.trim(), '');
+            ensureCategory(nom.trim());
             save();
             c.categorie = nom.trim();
           } else {
             c.categorie = CAT_RENO;
-          }
-        } else if (field === 'sousCategorie') {
-          const nom = prompt('Nouvelle sous-catégorie pour « ' + c.categorie + ' » :');
-          if (nom && nom.trim()) {
-            ensureCategory(c.categorie, nom.trim());
-            save();
-            c.sousCategorie = nom.trim();
-          } else {
-            c.sousCategorie = '';
           }
         }
         renderPdfList();
@@ -1226,12 +1095,6 @@
       }
       c[field] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
       if (field === 'categorie') {
-        const subSel = $('#pdf-list select[data-field="sousCategorie"][data-idx="' + idx + '"]');
-        if (subSel) {
-          const cur = c.sousCategorie || '';
-          subSel.innerHTML = subOptions(c.categorie, cur);
-          if (!Array.from(subSel.options).some(o => o.value === cur)) subSel.value = '';
-        }
         const goWrap = $('#pdf-list [data-go-for="' + idx + '"]');
         if (goWrap) goWrap.classList.toggle('hidden', c.categorie !== CAT_RENO);
       }

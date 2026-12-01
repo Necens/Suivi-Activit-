@@ -41,36 +41,33 @@ Le tableau de bord affiche ces trois KPI, un graphique mensuel à deux séries (
 une répartition en anneau et l'évolution annuelle. Le filtre **Catégorie** du tableau de bord
 n'affiche que les lignes de renovation ou de gros-œuvre.
 
-## 🗂️ Catégories et sous-catégories
+## 🗂️ Catégories
 
 Le menu déroulant **« Catégorie »** contient par défaut **Rénovation** et **Gros-Œuvre**, et vous pouvez y
-**ajouter vos propres catégories** (ex. Entretien, Neuf…). Dans chaque catégorie, créez autant de
-**sous-catégories** que voulu (ex. dans Rénovation : Maçonnerie, Peinture, Plomberie…).
+**ajouter vos propres catégories** (ex. Maçonnerie, Peinture, Entretien, Neuf…).
 
-Dans **tous les menus déroulants** Catégorie et Sous-catégorie (formulaire d'ajout manuel, modale
-d'import PDF, filtres), la dernière option **« ＋ Ajouter une catégorie… »** ou **« ＋ Ajouter une
-sous-catégorie… »** permet de créer directement depuis le menu.
+Dans **tous les menus déroulants** Catégorie (formulaire d'ajout manuel, modale d'import PDF, filtres),
+la dernière option **« ＋ Ajouter une catégorie… »** permet de créer directement depuis le menu.
+Les catégories créées sont conservées d'une session à l'autre et alimentent les graphiques.
 
-Dans l'onglet *Données & import*, la carte **« Catégories & sous-catégories »** permet de :
+Dans l'onglet *Données & import*, la carte **« Catégories »** permet de :
 
 - ajouter une catégorie (elle apparaît aussitôt dans le menu déroulant) ;
-- créer des sous-catégories à l'intérieur de chaque catégorie ;
-- supprimer une catégorie ou une sous-catégorie (Rénovation et Gros-Œuvre ne peuvent pas être supprimées ;
+- supprimer une catégorie (Rénovation et Gros-Œuvre ne peuvent pas être supprimées ;
   les lignes déjà enregistrées ne sont pas modifiées).
 
 Elles sont utilisées partout :
 
-- **Formulaire d'ajout manuel** : la liste des sous-catégories s'adapte à la catégorie choisie ;
-  la case « Dont Gros-Œuvre » n'apparaît que pour la catégorie Rénovation.
-- **Import PDF** : chaque facture reçoit sa catégorie (Rénovation par défaut) et sa sous-catégorie
-  dans la fenêtre de vérification.
-- **Import CSV / Excel** : colonnes `Catégorie` et `Sous-catégorie` reconnues automatiquement ;
-  les catégories inconnues sont ajoutées à la liste.
-- **Filtres** du tableau de bord : filtre par catégorie et par sous-catégorie.
+- **Formulaire d'ajout manuel** : la case « Dont Gros-Œuvre » n'apparaît que pour la catégorie Rénovation.
+- **Import PDF** : chaque facture reçoit sa catégorie (Rénovation par défaut) dans la fenêtre de vérification.
+- **Import CSV / Excel** : colonne `Catégorie` reconnue automatiquement (une éventuelle colonne
+  `Sous-catégorie` d'un ancien export est rattachée à la catégorie) ; les catégories inconnues sont
+  ajoutées à la liste.
+- **Filtres** du tableau de bord : filtre par catégorie.
 - **Graphique** « Répartition par catégorie » (anneau).
 
-Les anciennes données utilisant une « Activité » ou les anciennes catégories sont migrées
-automatiquement en sous-catégories de Rénovation.
+Les anciennes données utilisant une « Activité » ou d'anciennes sous-catégories sont migrées
+automatiquement en catégories.
 
 ## 📥 Import CSV / Excel (secondaire)
 
@@ -78,7 +75,7 @@ Formats acceptés : **.csv**, **.xlsx**, **.xlsm**, **.xls** (Excel 97-2003, y c
 `.xls` qui sont en réalité des tables HTML ou CSV, fréquents dans les exports de logiciels de gestion).
 
 Colonnes reconnues automatiquement (français ou anglais) :
-`Date`, `Type` (Facture/Devis), `Numéro`, `Client`, `Catégorie`, `Sous-catégorie`, `Montant HT`, `Dont Gros-Œuvre`, `TVA (%)`, `Montant TTC`, `Statut`, `Description`.
+`Date`, `Type` (Facture/Devis), `Numéro`, `Client`, `Catégorie`, `Montant HT`, `Dont Gros-Œuvre`, `TVA (%)`, `Montant TTC`, `Statut`, `Description`.
 
 Avant l'import, un récapitulatif affiche la correspondance des colonnes (modifiable) et un aperçu des lignes :
 vous validez ou annulez. Les doublons déjà présents sont ignorés (option désactivable).
@@ -91,7 +88,7 @@ vous validez ou annulez. Les doublons déjà présents sont ignorés (option dé
 
 - **Tableau de bord** : CA HT total / Rénovation / Gros-Œuvre, facture moyenne, évolution vs année précédente.
 - **Graphiques** : CA par mois (Rénovation + Gros-Œuvre), répartition Rénovation / Gros-Œuvre, répartition par catégorie, top 5 clients, évolution annuelle.
-- **Filtres** : année, mois, catégorie (Rénovation, Gros-Œuvre et vos catégories), sous-catégorie, type, recherche texte (client, n°, catégorie…).
+- **Filtres** : année, mois, catégorie (Rénovation, Gros-Œuvre et vos catégories), recherche texte (client, n°, catégorie…).
 - **Comparatif** : cochez **2 années ou plus** — graphique mensuel multi-années et tableau mois par mois
   avec total et écart en % entre la première et la dernière année sélectionnée.
 - **Données** : ajout/modification/suppression manuelle, export CSV, sauvegarde et restauration JSON.

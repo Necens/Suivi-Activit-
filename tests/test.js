@@ -105,24 +105,24 @@ const csvText = fs.readFileSync(path.join(__dirname, '..', 'assets', 'modele-imp
 eq(U.detectDelimiter(csvText), ';', 'séparateur ;');
 const rows = U.parseCSV(csvText);
 eq(rows.length, 4, '4 lignes');
-eq(rows[0], ['Date', 'Type', 'Numéro', 'Client', 'Catégorie', 'Sous-catégorie', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'], 'en-têtes');
+eq(rows[0], ['Date', 'Type', 'Numéro', 'Client', 'Catégorie', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'], 'en-têtes');
 eq(U.parseCSV('a,"b;c"\nd,e\n').length, 2, 'guillemets + ; dans champ');
 eq(U.parseCSV('a,"multi\nligne",c\n').length, 1, 'retour à la ligne dans guillemets');
 
 console.log('--- mapping des colonnes ---');
 const mapping = I.mapHeaders(rows[0]);
-eq(mapping, { '0': 'date', '1': 'type', '2': 'numero', '3': 'client', '4': 'categorie', '5': 'sousCategorie', '6': 'montantHT', '7': 'montantGO', '8': 'tauxTVA', '9': 'montantTTC', '10': 'statut', '11': 'description' }, 'modèle CSV');
+eq(mapping, { '0': 'date', '1': 'type', '2': 'numero', '3': 'client', '4': 'categorie', '5': 'montantHT', '6': 'montantGO', '7': 'tauxTVA', '8': 'montantTTC', '9': 'statut', '10': 'description' }, 'modèle CSV');
 eq(I.mapHeaders(['Date', 'Total HT', 'Montant TTC', 'TVA', 'Nom client', 'Libellé']),
   { '0': 'date', '1': 'montantHT', '2': 'montantTTC', '3': 'tauxTVA', '4': 'client', '5': 'description' }, 'variantes');
 eq(I.mapHeaders(['DATE FACTURE', 'N° PIECE', 'TIERS', 'NATURE', 'MONTANT']), { '0': 'date', '1': 'numero', '2': 'client', '3': 'type', '4': 'montantHT' }, 'majuscules/variantes');
 eq(I.mapHeaders(['Date', 'Dont GO', 'Total HT']), { '0': 'date', '1': 'montantGO', '2': 'montantHT' }, 'colonne Dont GO');
-eq(I.mapHeaders(['Date', 'Activité', 'Sous-catégorie', 'Montant HT']), { '0': 'date', '1': 'categorie', '2': 'sousCategorie', '3': 'montantHT' }, 'colonnes catégorie/sous-catégorie');
+eq(I.mapHeaders(['Date', 'Activité', 'Sous-catégorie', 'Montant HT']), { '0': 'date', '1': 'categorie', '3': 'montantHT' }, 'colonne Activité reconnue comme catégorie');
 
 console.log('--- rowsToRecords ---');
 const { records, errors } = I.rowsToRecords(rows, mapping, 0, { defaultTVA: 20 });
 eq(errors.length, 0, 'aucune erreur');
 eq(records.length, 3, '3 enregistrements');
-eq(records[0], { date: '2025-01-15', type: 'facture', numero: 'FA-2025-001', client: 'M. Dupont', categorie: 'Maçonnerie', sousCategorie: 'Terrasse', montantHT: 4500, montantTTC: 5400, tauxTVA: 20, montantGO: 1500, statut: '', description: 'Extension terrasse + gros œuvre' }, 'facture 1 avec catégorie et part gros-œuvre');
+eq(records[0], { date: '2025-01-15', type: 'facture', numero: 'FA-2025-001', client: 'M. Dupont', categorie: 'Maçonnerie', montantHT: 4500, montantTTC: 5400, tauxTVA: 20, montantGO: 1500, statut: '', description: 'Extension terrasse + gros œuvre' }, 'facture 1 avec catégorie et part gros-œuvre');
 eq(records[1].statut, 'accepte', 'devis accepté');
 eq(records[1].type, 'devis', 'type devis');
 eq(records[1].montantGO, 0, 'devis sans gros-œuvre');

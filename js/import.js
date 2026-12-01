@@ -4,7 +4,7 @@
 
   const U = typeof module !== 'undefined' && module.exports ? require('./utils.js') : global.Utils;
 
-  const FIELDS = ['date', 'type', 'numero', 'client', 'categorie', 'sousCategorie', 'montantHT', 'montantTTC', 'tauxTVA', 'montantGO', 'statut', 'description'];
+  const FIELDS = ['date', 'type', 'numero', 'client', 'categorie', 'montantHT', 'montantTTC', 'tauxTVA', 'montantGO', 'statut', 'description'];
 
   const PATTERNS = [
     ['date', [/^date/, /^jour/]],
@@ -12,7 +12,6 @@
     ['numero', [/^n(um|°|$)/, /^ref/, /^piece/, /numero/]],
     ['client', [/^client/, /^nom/, /^tiers/, /^societe/, /^raison/]],
     ['categorie', [/^categorie/, /^activite/, /^metier/]],
-    ['sousCategorie', [/^souscategor/, /^souscate/, /^sousactiv/, /^sous/]],
     ['montantHT', [/^montantht/, /^totalht/, /^ht$/, /^montanthors/, /^montant$/, /^total$/, /^somme$/, /^netht/, /^baseht/, /^montantfacture/, /^credit$/]],
     ['montantTTC', [/ttc/, /^totalttc/, /^netapayer/, /^totalapayer/, /^netttc/, /^montantapayer/]],
     ['montantGO', [/gros/, /^go$/, /^dontgo/, /^partiego/]],
@@ -23,7 +22,7 @@
 
   const FIELD_LABELS = {
     date: 'Date', type: 'Type (facture/devis)', numero: 'N° pièce',
-    client: 'Client', categorie: 'Catégorie', sousCategorie: 'Sous-catégorie', montantHT: 'Montant HT',
+    client: 'Client', categorie: 'Catégorie', montantHT: 'Montant HT',
     montantTTC: 'Montant TTC', tauxTVA: 'TVA (%)', montantGO: 'Dont Gros-Œuvre', statut: 'Statut',
     description: 'Description'
   };
@@ -86,7 +85,7 @@
       const row = rows[i];
       if (!row || !row.some(c => String(c == null ? '' : c).trim() !== '')) continue;
       const rec = {
-        date: null, type: '', numero: '', client: '', categorie: '', sousCategorie: '',
+        date: null, type: '', numero: '', client: '', categorie: '',
         montantHT: null, montantTTC: null, tauxTVA: null, montantGO: 0, statut: '', description: ''
       };
       for (const [idxStr, field] of Object.entries(mapping)) {
@@ -98,7 +97,6 @@
           case 'numero': rec.numero = String(v).trim(); break;
           case 'client': rec.client = String(v).trim(); break;
           case 'categorie': rec.categorie = String(v).trim(); break;
-          case 'sousCategorie': rec.sousCategorie = String(v).trim(); break;
           case 'montantHT': rec.montantHT = U.parseNumber(v); break;
           case 'montantTTC': rec.montantTTC = U.parseNumber(v); break;
           case 'montantGO': rec.montantGO = U.parseNumber(v) || 0; break;
