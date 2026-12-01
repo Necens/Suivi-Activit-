@@ -238,31 +238,62 @@
     const lines = text.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
     let client = '', date = null, montantHT = null;
 
-    for (const l of lines) {
-      if (!/date/i.test(l)) continue;
-      const m = l.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
-      if (m) { const d = U.parseDate(m[0]); if (d) { date = d; break; } }
+    const DATE_RE = /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/;
+    function dateIn(str) {
+      if (!str) return null;
+      const m = str.match(DATE_RE);
+      if (!m) return null;
+      return U.parseDate(m[0]);
+    }
+
+    const dateLabelIdx = lines.findIndex(l =>
+      /(^|\s)date\b\s*:?/i.test(l) && !/(échea|echea|livraison|validit|commande|naissance)/i.test(l));
+    if (dateLabelIdx >= 0) {
+      const l = lines[dateLabelIdx];
+      const idx = l.search(/date\b\s*:?/i);
+      date = dateIn(l.slice(idx + 4)) || dateIn(lines[dateLabelIdx + 1] || '');
     }
     if (!date) {
       for (const l of lines) {
-        const m = l.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
-        if (m) { const d = U.parseDate(m[0]); if (d) { date = d; break; } }
+        if (!/date/i.test(l)) continue;
+        const d = dateIn(l);
+        if (d) { date = d; break; }
+      }
+    }
+    if (!date) {
+      for (const l of lines) {
+        const d = dateIn(l);
+        if (d) { date = d; break; }
       }
     }
 
-    for (const l of lines) {
-      if (!/total|montant|somme|net/i.test(l)) continue;
-      const idx = l.search(/h\.?\s*t/i);
-      if (idx < 0) continue;
-      const n = numbersAfter(l, idx + 2);
-      if (n != null) montantHT = n;
+    function numberIn(str) {
+      if (!str) return null;
+      const m = str.match(NUM_RE);
+      if (!m) return null;
+      const n = U.parseNumber(m[0]);
+      return n != null && n !== 0 ? n : null;
     }
-    if (montantHT == null) {
-      for (const l of lines) {
-        const idx = l.search(/\bHT\b/i);
-        if (idx < 0) continue;
-        const n = numbersAfter(l, idx + 2);
-        if (n != null) montantHT = n;
+
+    const amountMatches = [
+      l => /montant/i.test(l) && /h\.?\s*t/i.test(l) && !/ttc/i.test(l),
+      l => /total|net|somme/i.test(l) && /h\.?\s*t/i.test(l) && !/ttc/i.test(l),
+      l => /\bht\b/i.test(l) && !/ttc/i.test(l)
+    ];
+    outer:
+    for (const match of amountMatches) {
+      for (let i = 0; i < lines.length; i++) {
+        if (!match(lines[i])) continue;
+        const idx = lines[i].search(/h\.?\s*t/i);
+        montantHT = numberIn(lines[i].slice(idx + 2));
+        if (montantHT == null) {
+          for (let j = 1; j <= 2 && i + j < lines.length; j++) {
+            if (/ttc/i.test(lines[i + j])) continue;
+            montantHT = numberIn(lines[i + j]);
+            if (montantHT != null) break;
+          }
+        }
+        if (montantHT != null) break outer;
       }
     }
     if (montantHT == null) {
@@ -276,9 +307,17 @@
       montantHT = best > 0 ? best : null;
     }
 
-    for (const l of lines) {
-      const m = l.match(/(?:client|factur\w*\s+à|adress\w*\s+à|destinataire|doit|pour)\s*:?\s*(.{2,80})/i);
-      if (m) { client = m[1].trim(); break; }
+    const CLIENT_RE = /(?:^|\s)(client|factur\w*\s+à|adress\w*\s+à|destinataire|doit)\s*:?\s*(.*)/i;
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(CLIENT_RE);
+      if (!m) continue;
+      const rest = m[2].trim();
+      if (rest.length >= 2) { client = rest.slice(0, 80); break; }
+      const next = (lines[i + 1] || '').trim();
+      if (next && !/facture|devis|avoir|page|siret|siren|tva|date|total|montant|iban|bic|rib|n[°o]\s/i.test(next)) {
+        client = next.slice(0, 80);
+        break;
+      }
     }
     if (!client) {
       for (const l of lines.slice(0, 10)) {

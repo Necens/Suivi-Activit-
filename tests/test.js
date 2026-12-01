@@ -196,6 +196,10 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     const flateFields = PR.extractInvoiceFields(await PR.extractText(pdfFlate));
     eq(flateFields, { client: 'SCI Bellevue', date: '2025-02-05', montantHT: 1200.5 }, 'pdf compressé: champs extraits');
 
+    console.log('--- lecture PDF (libellés et valeurs en cases séparées) ---');
+    const boxedFields = PR.extractInvoiceFields(await PR.extractText(fs.readFileSync(path.join(__dirname, 'sample-boxed.pdf'))));
+    eq(boxedFields, { client: 'M. Martin', date: '2025-03-18', montantHT: 3500 }, 'pdf en cases: champs extraits');
+
     console.log('--- PDF sans texte (scanné) ---');
     const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
     eq(emptyFields, { client: '', date: null, montantHT: null }, 'pdf scanné: champs vides');
