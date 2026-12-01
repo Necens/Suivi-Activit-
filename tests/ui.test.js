@@ -36,6 +36,7 @@ async function main() {
       window.DecompressionStream = DecompressionStream;
       window.Response = Response;
       window.Blob = Blob;
+      window.TextDecoder = TextDecoder;
       window.onerror = (msg) => { window.__errors.push(String(msg)); };
       window.__errors = [];
     }
@@ -50,19 +51,21 @@ async function main() {
   eq(window.__errors, [], 'aucune erreur JS au chargement');
   eq(visible('#empty-state'), true, 'état vide affiché');
 
-  /* Ajout manuel */
+  /* Ajout manuel avec part gros-œuvre */
   const field = name => $('#manual-form [name="' + name + '"]');
   field('date').value = '2025-03-10';
   field('type').value = 'facture';
   field('numero').value = 'FA-1';
   field('client').value = 'Client Test';
-  field('activite').value = 'Maçonnerie';
   field('montant').value = '1 500,50';
+  field('montantGO').value = '300,50';
   field('tva').value = '20';
   $('#manual-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await new Promise(r => setTimeout(r, 20));
   const norm = s => String(s).replace(/[\s\u00a0\u202f]/g, '');
-  eq(norm($('#kpi-total').textContent), norm('1 500,50 €'), 'KPI après ajout manuel');
+  eq(norm($('#kpi-total').textContent), norm('1\u00a0500,50\u00a0€'), 'CA HT total après ajout manuel');
+  eq(norm($('#kpi-go').textContent), norm('300,50\u00a0€'), 'CA HT Gros-Œuvre après ajout manuel');
+  eq(norm($('#kpi-reno').textContent), norm('1\u00a0200,00\u00a0€'), 'CA HT Rénovation = total − gros-œuvre');
 
   /* Import CSV */
   async function importFile(fileName, buffer) {
@@ -70,7 +73,7 @@ async function main() {
     const input = $('#file-input');
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
     input.dispatchEvent(new window.Event('change', { bubbles: true }));
-    await new Promise(r => setTimeout(r, 50));
+    await new Promise(r => setTimeout(r, 80));
   }
 
   const csv = fs.readFileSync(path.join(ROOT, 'assets', 'modele-import.csv'));
@@ -78,14 +81,13 @@ async function main() {
   eq(visible('#modal-import'), true, 'modale d\'import ouverte pour CSV');
   eq($('#import-file-name').textContent, 'modele-import.csv', 'nom de fichier affiché');
   eq($('#map-date').value, '0', 'colonne Date auto-détectée');
-  eq($('#map-montantHT').value, '5', 'colonne Montant HT auto-détectée');
+  eq($('#map-montantHT').value, '4', 'colonne Montant HT auto-détectée');
+  eq($('#map-montantGO').value, '5', 'colonne Dont Gros-Œuvre auto-détectée');
   eq($('#import-confirm').disabled, false, 'bouton Importer actif');
   $('#import-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 50));
   eq(visible('#modal-import'), false, 'modale fermée après confirmation');
   eq(window.__errors, [], 'aucune erreur JS pendant l\'import CSV');
-  const totalAfterCsv = $('#kpi-total').textContent;
-  console.log('  info KPI après import CSV :', totalAfterCsv);
 
   /* Import XLSX */
   const xlsx = fs.readFileSync(path.join(ROOT, 'tests', 'sample.xlsx'));
@@ -103,6 +105,30 @@ async function main() {
   $('#import-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 50));
   eq(window.__errors, [], 'aucune erreur JS pendant l\'import XLS');
+
+  /* Import PDF : extraction client / date / montant HT */
+  const pdf = fs.readFileSync(path.join(ROOT, 'tests', 'sample.pdf'));
+  await importFile('facture-dupont.pdf', pdf);
+  eq(visible('#modal-pdf'), true, 'modale PDF ouverte');
+  eq(visible('#modal-import'), false, 'modale CSV non ouverte pour un PDF');
+  const pdfClient = $('#pdf-list input[data-field="client"]');
+  const pdfDate = $('#pdf-list input[data-field="date"]');
+  const pdfHT = $('#pdf-list input[data-field="montantHT"]');
+  eq(pdfClient.value, 'M. Dupont', 'PDF: client extrait');
+  eq(pdfDate.value, '2025-01-15', 'PDF: date extraite');
+  eq(pdfHT.value, '4500', 'PDF: montant HT extrait');
+  pdfHT.value = '4500,50';
+  pdfHT.dispatchEvent(new window.Event('input', { bubbles: true }));
+  const pdfGO = $('#pdf-list input[data-field="montantGO"]');
+  pdfGO.value = '1500';
+  pdfGO.dispatchEvent(new window.Event('input', { bubbles: true }));
+  $('#pdf-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 50));
+  eq(visible('#modal-pdf'), false, 'modale PDF fermée après confirmation');
+  eq(window.__errors, [], 'aucune erreur JS pendant l\'import PDF');
+  eq($('#data-tbody').innerHTML.includes('M. Dupont'), true, 'facture PDF dans le tableau');
+  const goAfter = norm($('#kpi-go').textContent);
+  console.log('  info CA Gros-Œuvre après import PDF :', goAfter);
 
   /* Fichier aux en-têtes non reconnus → la modale s'ouvre quand même, mapping manuel */
   const oddCsv = 'Période;Montant facturé\n01/06/2025;2000\n15/06/2025;350,5\n';
@@ -126,14 +152,22 @@ async function main() {
   $('#f-year').dispatchEvent(new window.Event('change', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
   eq(window.__errors, [], 'aucune erreur JS avec filtre année');
-  $('#f-activite').value = 'Maçonnerie';
-  $('#f-activite').dispatchEvent(new window.Event('change', { bubbles: true }));
+  $('#f-categorie').value = 'reno';
+  $('#f-categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
+  eq(window.__errors, [], 'aucune erreur JS avec filtre catégorie');
 
-  /* Comparatif */
+  /* Comparatif multi-années */
   window.document.querySelector('[data-tab="compare"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
   eq(window.__errors, [], 'aucune erreur JS dans le comparatif');
+  eq($('#cmp-years').querySelectorAll('input[type="checkbox"]').length >= 2, true, 'années proposées dans le comparatif');
+  const checkboxes = Array.from($('#cmp-years').querySelectorAll('input[type="checkbox"]'));
+  checkboxes.forEach(c => { c.checked = true; });
+  $('#cmp-years').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq($('#compare-tbody').querySelectorAll('tr').length, 13, 'tableau comparatif : 12 mois + total');
+  eq($('#compare-head').innerHTML.includes('Écart'), true, 'colonne Écart présente');
 
   eq($('#data-tbody').querySelectorAll('tr').length > 0, true, 'tableau de données rempli');
 

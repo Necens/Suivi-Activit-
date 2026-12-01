@@ -1,25 +1,30 @@
-/* Application Suivi du Chiffre d'Affaires */
+/* Application Suivi du Chiffre d'Affaires — Rénovation / Gros-Œuvre */
 (function () {
   'use strict';
 
-  const U = window.Utils, X = window.XlsxReader, C = window.Charts, I = window.Importer;
+  const U = window.Utils, X = window.XlsxReader, XL = window.XlsReader,
+    PR = window.PdfReader, I = window.Importer, C = window.Charts;
 
-  const STORE_KEY = 'suiviCA.v1';
-  const DEFAULT_ACTIVITES = ['Maçonnerie', 'Peinture', 'Plomberie', 'Électricité',
-    'Carrelage', 'Couverture', 'Menuiserie', 'Isolation', 'Plâtrerie', 'Terrassement', 'Autre'];
+  const STORE_KEY = 'suiviCA.v2';
 
   let records = [];
   let settings = { includeDevis: true, defaultTVA: 20 };
-  let filters = { year: 'all', month: 'all', activite: 'all', type: 'all', search: '' };
-  let compare = { a: null, b: null };
+  let filters = { year: 'all', month: 'all', categorie: 'all', type: 'all', search: '' };
+  let compareYears = [];
   let editingId = null;
   let pendingImport = null;
   let currentImport = null;
+  let pdfCandidates = [];
 
   const $ = sel => document.querySelector(sel);
   const $$ = sel => Array.from(document.querySelectorAll(sel));
   const typeSelect = () => $('#manual-form select[name="type"]');
   const formField = name => $('#manual-form [name="' + name + '"]');
+
+  /* ---------- Calculs Rénovation / Gros-Œuvre ---------- */
+
+  function goAmount(rec) { return rec.montantGO || 0; }
+  function renoAmount(rec) { return (rec.montantHT || 0) - goAmount(rec); }
 
   /* ---------- Persistance ---------- */
 
@@ -32,17 +37,21 @@
         settings = Object.assign({ includeDevis: true, defaultTVA: 20 }, data.settings || {});
       }
     } catch (e) { console.error('Lecture des données impossible', e); }
+    records.forEach(r => {
+      if (r.montantGO == null) r.montantGO = 0;
+      delete r.activite;
+    });
   }
 
   function save() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ version: 1, records, settings }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ version: 2, records, settings }));
     } catch (e) {
       console.error('Sauvegarde locale impossible', e);
     }
   }
 
-  /* ---------- Calculs ---------- */
+  /* ---------- Filtres ---------- */
 
   function ttc(rec) {
     const rate = rec.tauxTVA != null ? rec.tauxTVA : settings.defaultTVA;
@@ -58,14 +67,15 @@
     return records.filter(r => {
       if (filters.year !== 'all' && r.date.slice(0, 4) !== filters.year) return false;
       if (filters.month !== 'all' && +r.date.slice(5, 7) !== +filters.month) return false;
-      if (filters.activite !== 'all' && (r.activite || '') !== filters.activite) return false;
+      if (filters.categorie === 'go' && !(goAmount(r) > 0)) return false;
+      if (filters.categorie === 'reno' && !(renoAmount(r) > 0)) return false;
       if (filters.type !== 'all' && r.type !== filters.type) return false;
       if (filters.search) {
         const q = filters.search.toLowerCase();
-        const hay = [r.client, r.numero, r.activite, r.description].join(' ').toLowerCase();
+        const hay = [r.client, r.numero, r.description].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
-      return all ? true : true;
+      return true;
     });
   }
 
@@ -73,18 +83,11 @@
     return filtered().filter(countsForCA);
   }
 
-  function sum(list) { return list.reduce((s, r) => s + (r.montantHT || 0), 0); }
-  function sumTTC(list) { return list.reduce((s, r) => s + ttc(r), 0); }
+  function sumBy(list, fn) { return list.reduce((s, r) => s + fn(r), 0); }
 
   function yearsWithData() {
     const set = new Set(records.map(r => r.date.slice(0, 4)));
     return Array.from(set).sort().reverse();
-  }
-
-  function activitiesList() {
-    const set = new Set(records.map(r => r.activite).filter(Boolean));
-    DEFAULT_ACTIVITES.forEach(a => set.add(a));
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'fr'));
   }
 
   /* ---------- Onglets ---------- */
@@ -101,13 +104,14 @@
 
   function renderDashboard() {
     const ca = filteredCA();
-    const total = sum(ca);
-    const totalTTC = sumTTC(ca);
+    const total = sumBy(ca, r => r.montantHT || 0);
+    const go = sumBy(ca, goAmount);
+    const reno = total - go;
     const count = ca.length;
 
     $('#kpi-total').textContent = U.money(total);
-    $('#kpi-ttc').textContent = U.money(totalTTC);
-    $('#kpi-count').textContent = count.toLocaleString('fr-FR');
+    $('#kpi-reno').textContent = U.money(reno);
+    $('#kpi-go').textContent = U.money(go);
     $('#kpi-avg').textContent = U.money(count ? total / count : 0);
 
     const badge = $('#kpi-delta');
@@ -116,11 +120,12 @@
       const prevList = records.filter(r => {
         if (r.date.slice(0, 4) !== prev.year) return false;
         if (prev.month !== 'all' && +r.date.slice(5, 7) !== +prev.month) return false;
-        if (prev.activite !== 'all' && (r.activite || '') !== prev.activite) return false;
+        if (prev.categorie === 'go' && !(goAmount(r) > 0)) return false;
+        if (prev.categorie === 'reno' && !(renoAmount(r) > 0)) return false;
         if (prev.type !== 'all' && r.type !== prev.type) return false;
         return countsForCA(r);
       });
-      const prevTotal = sum(prevList);
+      const prevTotal = sumBy(prevList, r => r.montantHT || 0);
       if (prevTotal > 0) {
         const delta = (total - prevTotal) / prevTotal * 100;
         badge.style.display = '';
@@ -130,39 +135,44 @@
     } else badge.style.display = 'none';
 
     renderMonthlyChart(ca);
-    renderActivityChart(ca);
+    renderRepartitionChart(reno, go);
     renderClientsChart(ca);
     renderYearsChart(ca);
   }
 
+  function monthSeries(ca, year, fn) {
+    const v = Array(12).fill(0);
+    ca.forEach(r => {
+      if (r.date.slice(0, 4) !== year) return;
+      v[+r.date.slice(5, 7) - 1] += fn(r);
+    });
+    return v;
+  }
+
   function renderMonthlyChart(ca) {
     const canvas = $('#chart-monthly');
+    const renoSeries = { label: 'Rénovation', color: '#2563eb', values: [] };
+    const goSeries = { label: 'Gros-Œuvre', color: '#f59e0b', values: [] };
     if (filters.year === 'all') {
-      const byYear = {};
-      ca.forEach(r => { const y = r.date.slice(0, 4); byYear[y] = (byYear[y] || 0) + (r.montantHT || 0); });
-      const years = Object.keys(byYear).sort();
-      C.bar(canvas, years, [{ label: 'CA HT', values: years.map(y => byYear[y]), color: '#2563eb' }],
-        { legend: true, emptyMsg: 'Aucun chiffre d\'affaires sur la période' });
+      const years = Array.from(new Set(ca.map(r => r.date.slice(0, 4)))).sort();
+      renoSeries.values = years.map(y => sumBy(ca.filter(r => r.date.slice(0, 4) === y), renoAmount));
+      goSeries.values = years.map(y => sumBy(ca.filter(r => r.date.slice(0, 4) === y), goAmount));
+      C.bar(canvas, years, [renoSeries, goSeries], { legend: true, emptyMsg: 'Aucun chiffre d\'affaires sur la période' });
       $('#chart-monthly-title').textContent = 'Chiffre d\'affaires par année';
     } else {
-      const byMonth = Array(12).fill(0);
-      ca.forEach(r => { byMonth[+r.date.slice(5, 7) - 1] += r.montantHT || 0; });
-      C.bar(canvas, U.MONTHS_SHORT, [{ label: 'CA HT ' + filters.year, values: byMonth, color: '#2563eb' }],
+      renoSeries.values = monthSeries(ca, filters.year, renoAmount);
+      goSeries.values = monthSeries(ca, filters.year, goAmount);
+      C.bar(canvas, U.MONTHS_SHORT, [renoSeries, goSeries],
         { legend: true, emptyMsg: 'Aucun chiffre d\'affaires en ' + filters.year });
       $('#chart-monthly-title').textContent = 'Chiffre d\'affaires par mois — ' + filters.year;
     }
   }
 
-  function renderActivityChart(ca) {
-    const byAct = {};
-    ca.forEach(r => {
-      const key = r.activite || 'Non renseignée';
-      byAct[key] = (byAct[key] || 0) + (r.montantHT || 0);
-    });
-    const items = Object.entries(byAct)
-      .sort((a, b) => b[1] - a[1])
-      .map(([label, value], i) => ({ label, value, color: U.PALETTE[i % U.PALETTE.length] }));
-    C.doughnut($('#chart-activity'), items);
+  function renderRepartitionChart(reno, go) {
+    const items = [];
+    if (reno > 0) items.push({ label: 'Rénovation', value: reno, color: '#2563eb' });
+    if (go > 0) items.push({ label: 'Gros-Œuvre', value: go, color: '#f59e0b' });
+    C.doughnut($('#chart-repartition'), items);
   }
 
   function renderClientsChart(ca) {
@@ -178,37 +188,35 @@
   }
 
   function renderYearsChart(ca) {
-    const byYear = {};
-    ca.forEach(r => { const y = r.date.slice(0, 4); byYear[y] = (byYear[y] || 0) + (r.montantHT || 0); });
-    const years = Object.keys(byYear).sort();
-    C.bar($('#chart-years'), years, [{ label: 'CA HT', values: years.map(y => byYear[y]), color: '#10b981' }],
-      { legend: false, emptyMsg: 'Aucune donnée' });
+    const years = Array.from(new Set(ca.map(r => r.date.slice(0, 4)))).sort();
+    const reno = { label: 'Rénovation', color: '#10b981', values: years.map(y => sumBy(ca.filter(r => r.date.slice(0, 4) === y), renoAmount)) };
+    const go = { label: 'Gros-Œuvre', color: '#f59e0b', values: years.map(y => sumBy(ca.filter(r => r.date.slice(0, 4) === y), goAmount)) };
+    C.bar($('#chart-years'), years, [reno, go], { legend: true, emptyMsg: 'Aucune donnée' });
   }
 
-  /* ---------- Comparatif ---------- */
+  /* ---------- Comparatif multi-années ---------- */
 
-  function initCompareSelects() {
+  function initCompareYears() {
     const years = yearsWithData();
-    if (!years.length) { compare.a = null; compare.b = null; return; }
+    const wrap = $('#cmp-years');
+    if (!years.length) { compareYears = []; wrap.innerHTML = ''; return; }
     const latest = Math.max(...years.map(Number));
-    if (!compare.a || !years.includes(compare.a)) compare.a = String(latest);
-    if (!compare.b || !years.includes(compare.b)) compare.b = String(latest - 1);
-    fillYearSelect($('#cmp-a'), years, compare.a);
-    fillYearSelect($('#cmp-b'), years, compare.b);
-    compare.a = $('#cmp-a').value;
-    compare.b = $('#cmp-b').value;
-  }
-
-  function fillYearSelect(sel, years, selected) {
-    const all = Array.from(new Set([...years, String(+years[0] - 1), String(+years[0] - 2)])).sort().reverse();
-    sel.innerHTML = all.map(y =>
-      `<option value="${y}" ${y === selected ? 'selected' : ''}>${y}</option>`).join('');
+    if (!compareYears.length || !compareYears.every(y => years.includes(y))) {
+      compareYears = [String(latest), String(latest - 1)];
+    }
+    wrap.innerHTML = years.map(y =>
+      `<label class="cmp-check"><input type="checkbox" value="${y}" ${compareYears.includes(y) ? 'checked' : ''}> ${y}</label>`
+    ).join('');
+    wrap.onchange = () => {
+      compareYears = Array.from(wrap.querySelectorAll('input:checked')).map(i => i.value).sort();
+      renderCompare();
+    };
   }
 
   function renderCompare() {
-    initCompareSelects();
+    initCompareYears();
     const wrap = $('#compare-content');
-    if (!compare.a || !compare.b) {
+    if (!compareYears.length) {
       wrap.classList.add('hidden');
       $('#compare-empty').classList.remove('hidden');
       return;
@@ -218,39 +226,38 @@
 
     const ca = filteredCA();
     const months = U.MONTHS_SHORT;
-    const vA = Array(12).fill(0), vB = Array(12).fill(0);
-    ca.forEach(r => {
-      const m = +r.date.slice(5, 7) - 1, y = r.date.slice(0, 4);
-      if (y === compare.a) vA[m] += r.montantHT || 0;
-      else if (y === compare.b) vB[m] += r.montantHT || 0;
-    });
-    C.bar($('#chart-compare'), months, [
-      { label: compare.a, values: vA, color: '#2563eb' },
-      { label: compare.b, values: vB, color: '#f59e0b' }
-    ], { legend: true, emptyMsg: 'Aucune donnée pour ces années' });
+    const palette = ['#2563eb', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#0ea5e9', '#84cc16', '#ef4444'];
+    const series = compareYears.map((y, i) => ({
+      label: y,
+      color: palette[i % palette.length],
+      values: monthSeries(ca, y, r => r.montantHT || 0)
+    }));
+    C.bar($('#chart-compare'), months, series, { legend: true, emptyMsg: 'Aucune donnée pour ces années' });
 
-    const totalA = vA.reduce((s, v) => s + v, 0);
-    const totalB = vB.reduce((s, v) => s + v, 0);
-    const rows = months.map((mo, i) => compareRow(mo, vA[i], vB[i]));
-    rows.push(compareRow('<strong>Total</strong>', totalA, totalB, true));
-    $('#compare-tbody').innerHTML = rows.join('');
-    $('#compare-head-a').textContent = compare.a;
-    $('#compare-head-b').textContent = compare.b;
-  }
-
-  function compareRow(label, a, b, isTotal) {
-    const diff = a - b;
-    const pctv = b > 0 ? (diff / b * 100) : null;
+    const totals = series.map(s => s.values.reduce((a, b) => a + b, 0));
+    const first = totals[0], last = totals[totals.length - 1];
+    const diff = last - first;
+    const pctv = first > 0 ? (diff / first * 100) : null;
+    const pctTxt = pctv == null ? '—' : (pctv > 0 ? '+' : '') + U.pct(pctv);
     const cls = diff > 0 ? 'up' : diff < 0 ? 'down' : '';
     const sign = diff > 0 ? '+' : '';
-    const pctTxt = pctv == null ? '—' : (pctv > 0 ? '+' : '') + U.pct(pctv);
-    return `<tr class="${isTotal ? 'total-row' : ''}">
-      <td>${label}</td>
-      <td class="num">${U.money(a)}</td>
-      <td class="num">${U.money(b)}</td>
-      <td class="num ${cls}">${sign}${U.money(diff)}</td>
-      <td class="num ${cls}">${pctTxt}</td>
-    </tr>`;
+
+    let head = '<th>Mois</th>';
+    compareYears.forEach(y => { head += `<th class="num">${y}</th>`; });
+    head += '<th class="num">Écart %</th>';
+    $('#compare-head').innerHTML = head;
+
+    let rows = '';
+    months.forEach((mo, i) => {
+      let row = `<tr><td>${mo}</td>`;
+      series.forEach(s => { row += `<td class="num">${U.money(s.values[i])}</td>`; });
+      row += '<td class="num"></td></tr>';
+      rows += row;
+    });
+    rows += `<tr class="total-row"><td><strong>Total</strong></td>`;
+    totals.forEach(t => { rows += `<td class="num">${U.money(t)}</td>`; });
+    rows += `<td class="num ${cls}">${sign}${pctTxt}</td></tr>`;
+    $('#compare-tbody').innerHTML = rows;
   }
 
   /* ---------- Tableau des données ---------- */
@@ -259,9 +266,11 @@
 
   function renderTable() {
     const list = filtered().sort((a, b) => {
-      let va = a[sortKey], vb = b[sortKey];
+      let va, vb;
       if (sortKey === 'montantHT') { va = a.montantHT || 0; vb = b.montantHT || 0; }
-      if (sortKey === 'ttc') { va = ttc(a); vb = ttc(b); }
+      else if (sortKey === 'montantGO') { va = a.montantGO || 0; vb = b.montantGO || 0; }
+      else if (sortKey === 'ttc') { va = ttc(a); vb = ttc(b); }
+      else { va = a[sortKey]; vb = b[sortKey]; }
       if (typeof va === 'string') return sortDir * va.localeCompare(String(vb), 'fr');
       return sortDir * ((va || 0) - (vb || 0));
     });
@@ -269,7 +278,7 @@
     $('#table-count').textContent = list.length + ' ligne' + (list.length > 1 ? 's' : '');
     const body = $('#data-tbody');
     if (!list.length) {
-      body.innerHTML = '<tr><td colspan="10" class="empty-cell">Aucune ligne. Importez un fichier CSV/Excel ou ajoutez une saisie manuelle.</td></tr>';
+      body.innerHTML = '<tr><td colspan="10" class="empty-cell">Aucune ligne. Importez des PDF de factures ou ajoutez une saisie manuelle.</td></tr>';
       return;
     }
     body.innerHTML = list.map(r => `
@@ -278,10 +287,10 @@
         <td><span class="tag ${r.type}">${r.type === 'facture' ? 'Facture' : 'Devis'}</span></td>
         <td>${esc(r.numero)}</td>
         <td>${esc(r.client)}</td>
-        <td>${esc(r.activite)}</td>
         <td class="num">${U.money(r.montantHT || 0)}</td>
+        <td class="num">${r.montantGO ? U.money(r.montantGO) : '—'}</td>
+        <td class="num">${U.money(renoAmount(r))}</td>
         <td class="num">${r.tauxTVA != null ? U.pct(r.tauxTVA) : '—'}</td>
-        <td class="num">${U.money(ttc(r))}</td>
         <td>${statutLabel(r)}</td>
         <td class="row-actions">
           <button class="icon-btn edit" title="Modifier">✏️</button>
@@ -304,18 +313,13 @@
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;').replace(/>/g, '&lt;').replace(/"/g, '&quot;');
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   /* ---------- Formulaire manuel ---------- */
 
-  function fillActivityDatalist() {
-    $('#dl-activite').innerHTML = activitiesList().map(a => `<option value="${esc(a)}">`).join('');
-  }
-
   function submitManual(e) {
     e.preventDefault();
-    const f = $('#manual-form');
     const date = U.parseDate(formField('date').value);
     const ht = U.parseNumber(formField('montant').value);
     if (!date || ht == null) { toast('Date et montant HT sont obligatoires.', true); return; }
@@ -325,8 +329,8 @@
       type: typeSelect().value,
       numero: formField('numero').value.trim(),
       client: formField('client').value.trim(),
-      activite: formField('activite').value.trim(),
       montantHT: ht,
+      montantGO: U.parseNumber(formField('montantGO').value) || 0,
       tauxTVA: U.parseNumber(formField('tva').value),
       statut: typeSelect().value === 'devis' ? formField('statut').value : '',
       description: formField('description').value.trim()
@@ -340,25 +344,31 @@
       toast('Ligne ajoutée.');
     }
     editingId = null;
+    resetForm();
+    save();
+    refreshAll();
+  }
+
+  function resetForm() {
+    const f = $('#manual-form');
     f.reset();
     formField('date').value = U.todayISO();
     formField('tva').value = settings.defaultTVA;
     updateStatutVisibility();
-    save();
-    refreshAll();
+    $('#btn-save-manual').textContent = 'Ajouter';
+    $('#btn-cancel-edit').classList.add('hidden');
   }
 
   function startEdit(id) {
     const r = records.find(x => x.id === id);
     if (!r) return;
     editingId = id;
-    const f = $('#manual-form');
     formField('date').value = r.date;
     typeSelect().value = r.type;
     formField('numero').value = r.numero || '';
     formField('client').value = r.client || '';
-    formField('activite').value = r.activite || '';
     formField('montant').value = r.montantHT != null ? r.montantHT : '';
+    formField('montantGO').value = r.montantGO || '';
     formField('tva').value = r.tauxTVA != null ? r.tauxTVA : '';
     formField('statut').value = r.statut || 'attente';
     formField('description').value = r.description || '';
@@ -367,17 +377,6 @@
     formField('date').focus();
     $('#btn-save-manual').textContent = 'Mettre à jour';
     $('#btn-cancel-edit').classList.remove('hidden');
-  }
-
-  function cancelEdit() {
-    editingId = null;
-    const f = $('#manual-form');
-    f.reset();
-    formField('date').value = U.todayISO();
-    formField('tva').value = settings.defaultTVA;
-    updateStatutVisibility();
-    $('#btn-save-manual').textContent = 'Ajouter';
-    $('#btn-cancel-edit').classList.add('hidden');
   }
 
   function updateStatutVisibility() {
@@ -391,18 +390,25 @@
     if (!confirm('Supprimer cette ligne (' + (r.type === 'facture' ? 'Facture' : 'Devis') +
       ' ' + (r.numero || '') + ' du ' + formatDateFr(r.date) + ') ?')) return;
     records = records.filter(x => x.id !== id);
-    if (editingId === id) cancelEdit();
+    if (editingId === id) resetForm();
     save();
     refreshAll();
     toast('Ligne supprimée.');
   }
 
-  /* ---------- Import ---------- */
+  /* ---------- Import PDF ---------- */
 
   async function handleFiles(fileList) {
-    const file = fileList && fileList[0];
-    if (!file) return;
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    const pdfs = files.filter(f => f.name.toLowerCase().endsWith('.pdf'));
+    const others = files.filter(f => !f.name.toLowerCase().endsWith('.pdf'));
     try {
+      if (pdfs.length) {
+        await openPdfModal(pdfs);
+        return;
+      }
+      const file = others[0];
       let sheets;
       const name = file.name.toLowerCase();
       if (name.endsWith('.xlsx') || name.endsWith('.xlsm')) {
@@ -411,13 +417,13 @@
         const buf = await file.arrayBuffer();
         const sig = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
         if (sig[0] === 0xD0 && sig[1] === 0xCF) {
-          sheets = window.XlsReader.parseXls(buf);
+          sheets = XL.parseXls(buf);
         } else if (sig[0] === 0x50 && sig[1] === 0x4B) {
           sheets = await X.parseXlsx(buf);
         } else {
           const text = await file.text();
           if (text.trimStart().startsWith('<')) {
-            sheets = window.XlsReader.parseHtmlTable(text);
+            sheets = XL.parseHtmlTable(text);
           } else {
             sheets = [{ name: file.name, rows: U.parseCSV(text) }];
           }
@@ -426,7 +432,7 @@
         const text = await file.text();
         sheets = [{ name: file.name, rows: U.parseCSV(text) }];
       } else {
-        toast('Format de fichier non reconnu. Utilisez .csv, .xlsx, .xlsm ou .xls.', true);
+        toast('Format de fichier non reconnu. Utilisez des PDF, ou .csv / .xlsx / .xls.', true);
         return;
       }
       openImportModal(file.name, sheets);
@@ -436,15 +442,103 @@
     }
   }
 
+  async function openPdfModal(files) {
+    pdfCandidates = [];
+    for (const file of files) {
+      try {
+        const text = await PR.extractText(await file.arrayBuffer());
+        const fields = PR.extractInvoiceFields(text || '');
+        pdfCandidates.push({
+          fileName: file.name,
+          client: fields.client || '',
+          date: fields.date || '',
+          montantHT: fields.montantHT != null ? fields.montantHT : '',
+          montantGO: '',
+          include: true,
+          noText: !text || text.replace(/\s/g, '').length < 10
+        });
+      } catch (err) {
+        console.error(err);
+        pdfCandidates.push({
+          fileName: file.name, client: '', date: '', montantHT: '', montantGO: '',
+          include: true, noText: true
+        });
+      }
+    }
+    if (!pdfCandidates.length) { toast('Aucun PDF à importer.', true); return; }
+    renderPdfList();
+    showModal('#modal-pdf');
+  }
+
+  function renderPdfList() {
+    const list = $('#pdf-list');
+    list.innerHTML = pdfCandidates.map((c, i) => `
+      <div class="pdf-item ${c.noText ? 'warn' : ''}">
+        <div class="pdf-item-head">
+          <label class="switch">
+            <input type="checkbox" data-idx="${i}" data-field="include" ${c.include ? 'checked' : ''}>
+            <span title="${esc(c.fileName)}">📄 ${esc(c.fileName)}</span>
+          </label>
+          ${c.noText ? '<span class="hint">⚠️ PDF sans texte lisible (scanné ?) — à compléter</span>' : ''}
+        </div>
+        <div class="pdf-fields">
+          <div class="field"><label>Client</label>
+            <input type="text" data-idx="${i}" data-field="client" value="${esc(c.client)}" placeholder="Nom du client"></div>
+          <div class="field"><label>Date</label>
+            <input type="date" data-idx="${i}" data-field="date" value="${c.date || ''}"></div>
+          <div class="field"><label>Montant HT *</label>
+            <input type="text" inputmode="decimal" data-idx="${i}" data-field="montantHT" value="${c.montantHT}" placeholder="0,00"></div>
+          <div class="field"><label>Dont Gros-Œuvre (€)</label>
+            <input type="text" inputmode="decimal" data-idx="${i}" data-field="montantGO" value="${c.montantGO}" placeholder="0,00"></div>
+        </div>
+      </div>`).join('');
+  }
+
+  function confirmPdfImport() {
+    let added = 0, skipped = 0;
+    for (const c of pdfCandidates) {
+      if (!c.include) continue;
+      const date = U.parseDate(c.date);
+      const ht = U.parseNumber(c.montantHT);
+      if (!date || ht == null) { skipped++; continue; }
+      records.push({
+        id: U.uid(),
+        date,
+        type: 'facture',
+        numero: '',
+        client: (c.client || '').trim(),
+        montantHT: ht,
+        montantGO: U.parseNumber(c.montantGO) || 0,
+        tauxTVA: settings.defaultTVA,
+        statut: '',
+        description: 'Importé de : ' + c.fileName
+      });
+      added++;
+    }
+    closeModal('#modal-pdf');
+    pdfCandidates = [];
+    if (added) {
+      save();
+      refreshAll();
+      switchTab('dashboard');
+      toast(added + ' facture' + (added > 1 ? 's' : '') + ' importée' + (added > 1 ? 's' : '') +
+        (skipped ? ' · ' + skipped + ' ignorée' + (skipped > 1 ? 's' : '') + ' (date ou montant manquant)' : '') + '.');
+    } else {
+      toast('Aucune facture valide à importer (date et montant HT obligatoires).', true);
+    }
+  }
+
+  /* ---------- Import CSV / Excel ---------- */
+
   const IMPORT_FIELDS = [
     ['date', 'Date *'],
     ['montantHT', 'Montant HT *'],
     ['montantTTC', 'Montant TTC'],
+    ['montantGO', 'Dont Gros-Œuvre'],
     ['tauxTVA', 'TVA (%)'],
     ['type', 'Type (facture/devis)'],
     ['numero', 'N° pièce'],
     ['client', 'Client'],
-    ['activite', 'Activité'],
     ['statut', 'Statut'],
     ['description', 'Description']
   ];
@@ -570,9 +664,9 @@
   }
 
   function previewTable(recs, errs) {
-    let html = '<table class="mini-table"><thead><tr><th>Date</th><th>Type</th><th>N°</th><th>Client</th><th>Activité</th><th>HT</th><th>TTC</th><th>Statut</th></tr></thead><tbody>';
+    let html = '<table class="mini-table"><thead><tr><th>Date</th><th>Type</th><th>N°</th><th>Client</th><th>HT</th><th>Dont G.O.</th><th>TTC</th><th>Statut</th></tr></thead><tbody>';
     for (const r of recs) {
-      html += `<tr><td>${formatDateFr(r.date)}</td><td>${r.type}</td><td>${esc(r.numero)}</td><td>${esc(r.client)}</td><td>${esc(r.activite)}</td><td class="num">${U.money(r.montantHT || 0)}</td><td class="num">${U.money(ttc(r))}</td><td>${statutLabel(r)}</td></tr>`;
+      html += `<tr><td>${formatDateFr(r.date)}</td><td>${r.type}</td><td>${esc(r.numero)}</td><td>${esc(r.client)}</td><td class="num">${U.money(r.montantHT || 0)}</td><td class="num">${r.montantGO ? U.money(r.montantGO) : '—'}</td><td class="num">${U.money(ttc(r))}</td><td>${statutLabel(r)}</td></tr>`;
     }
     for (const e of errs) {
       html += `<tr class="err-row"><td colspan="8">Ligne ${e.line} ignorée : ${e.reason}</td></tr>`;
@@ -591,6 +685,7 @@
     closeModal('#modal-import');
     toast(pendingImport.length + ' ligne' + (pendingImport.length > 1 ? 's' : '') + ' importée' + (pendingImport.length > 1 ? 's' : '') + '.');
     pendingImport = null;
+    currentImport = null;
     refreshAll();
     switchTab('dashboard');
   }
@@ -607,12 +702,14 @@
   }
 
   function exportCSV() {
-    const head = ['Date', 'Type', 'Numéro', 'Client', 'Activité', 'Montant HT', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'];
+    const head = ['Date', 'Type', 'Numéro', 'Client', 'Montant HT', 'Dont Gros-Œuvre', 'CA Rénovation', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'];
     const lines = [head.join(';')];
     for (const r of filtered()) {
       lines.push([
-        r.date, r.type, r.numero, r.client, r.activite,
+        r.date, r.type, r.numero, r.client,
         (r.montantHT != null ? r.montantHT.toFixed(2) : ''),
+        (r.montantGO || 0).toFixed(2),
+        renoAmount(r).toFixed(2),
         (r.tauxTVA != null ? r.tauxTVA : ''),
         ttc(r).toFixed(2), r.statut, r.description
       ].map(v => {
@@ -626,7 +723,7 @@
 
   function exportJSON() {
     download('suivi-ca-sauvegarde-' + U.todayISO() + '.json',
-      JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), settings, records }, null, 2),
+      JSON.stringify({ version: 2, exportedAt: new Date().toISOString(), settings, records }, null, 2),
       'application/json');
     toast('Sauvegarde téléchargée.');
   }
@@ -638,7 +735,7 @@
         if (!Array.isArray(data.records)) throw new Error('Fichier de sauvegarde invalide');
         if (!confirm('Remplacer les ' + records.length + ' lignes actuelles par les ' +
           data.records.length + ' lignes de la sauvegarde ?')) return;
-        records = data.records.map(r => Object.assign({ id: U.uid() }, r));
+        records = data.records.map(r => Object.assign({ id: U.uid(), montantGO: 0 }, r));
         if (data.settings) settings = Object.assign(settings, data.settings);
         save();
         refreshAll();
@@ -650,11 +747,11 @@
   }
 
   function downloadTemplate() {
-    const head = ['Date', 'Type', 'Numéro', 'Client', 'Activité', 'Montant HT', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'];
+    const head = ['Date', 'Type', 'Numéro', 'Client', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'];
     const rows = [
-      ['15/01/2025', 'Facture', 'FA-2025-001', 'M. Dupont', 'Maçonnerie', '4500,00', '20', '5400,00', '', 'Extension terrasse'],
-      ['20/01/2025', 'Devis', 'DE-2025-014', 'Mme Martin', 'Peinture', '1200,00', '20', '1440,00', 'Accepté', 'Rafraîchissement salon'],
-      ['05/02/2025', 'Facture', 'FA-2025-002', 'SCI Bellevue', 'Plomberie', '890,50', '20', '1068,60', '', 'Réparation fuite']
+      ['15/01/2025', 'Facture', 'FA-2025-001', 'M. Dupont', '4500,00', '1500,00', '20', '5400,00', '', 'Rénovation salle de bain + gros œuvre'],
+      ['20/01/2025', 'Devis', 'DE-2025-014', 'Mme Martin', '1200,00', '', '20', '1440,00', 'Accepté', 'Peinture'],
+      ['05/02/2025', 'Facture', 'FA-2025-002', 'SCI Bellevue', '890,50', '', '20', '1068,60', '', 'Réparation fuite']
     ];
     download('modele-import-suivi-ca.csv', '\uFEFF' + [head.join(';')].concat(rows.map(r => r.join(';'))).join('\r\n'),
       'text/csv;charset=utf-8');
@@ -663,7 +760,6 @@
 
   function loadSample() {
     if (records.length && !confirm('Ajouter des données d\'exemple aux données existantes ?')) return;
-    const acts = ['Maçonnerie', 'Peinture', 'Plomberie', 'Électricité', 'Carrelage'];
     const clients = ['M. Dupont', 'Mme Martin', 'SCI Bellevue', 'M. Bernard', 'Mairie de Rennes'];
     const now = new Date();
     const base = [];
@@ -673,16 +769,16 @@
         if (year === now.getFullYear() && m > now.getMonth() + 1) break;
         const n = 2 + Math.floor(Math.random() * 3);
         for (let k = 0; k < n; k++) {
-          const act = acts[Math.floor(Math.random() * acts.length)];
-          const amount = Math.round((800 + Math.random() * 7000) * 100) / 100;
+          const ht = Math.round((800 + Math.random() * 7000) * 100) / 100;
+          const goShare = Math.random() < 0.35 ? Math.round(ht * (0.2 + Math.random() * 0.5) * 100) / 100 : 0;
           base.push({
             id: U.uid(),
             date: year + '-' + U.pad2(m) + '-' + U.pad2(1 + Math.floor(Math.random() * 27)),
             type: 'facture',
             numero: 'FA-' + year + '-' + U.pad2(m) + U.pad2(k + 1),
             client: clients[Math.floor(Math.random() * clients.length)],
-            activite: act,
-            montantHT: amount,
+            montantHT: ht,
+            montantGO: goShare,
             tauxTVA: 20,
             statut: '',
             description: ''
@@ -710,29 +806,20 @@
   function refreshFilters() {
     const years = yearsWithData();
     const ySel = $('#f-year');
-    const keepY = filters.year;
     ySel.innerHTML = '<option value="all">Toutes</option>' +
-      years.map(y => `<option value="${y}" ${y === keepY ? 'selected' : ''}>${y}</option>`).join('');
-    if (keepY !== 'all' && !years.includes(keepY)) { filters.year = 'all'; ySel.value = 'all'; }
-
-    const acts = activitiesList();
-    const aSel = $('#f-activite');
-    aSel.innerHTML = '<option value="all">Toutes</option>' +
-      acts.map(a => `<option value="${esc(a)}" ${a === filters.activite ? 'selected' : ''}>${esc(a)}</option>`).join('');
-    if (filters.activite !== 'all' && !acts.includes(filters.activite)) {
-      filters.activite = 'all'; aSel.value = 'all';
-    }
+      years.map(y => `<option value="${y}" ${y === filters.year ? 'selected' : ''}>${y}</option>`).join('');
+    if (filters.year !== 'all' && !years.includes(filters.year)) { filters.year = 'all'; ySel.value = 'all'; }
+    $('#f-categorie').value = filters.categorie;
     $('#f-type').value = filters.type;
     $('#f-month').value = filters.month;
   }
 
   function refreshAll() {
     refreshFilters();
-    fillActivityDatalist();
     updateEmptyState();
     renderDashboard();
     renderTable();
-    initCompareSelects();
+    initCompareYears();
     if ($('#view-compare').classList.contains('active')) renderCompare();
   }
 
@@ -761,9 +848,16 @@
 
     $('#f-year').addEventListener('change', e => { filters.year = e.target.value; renderDashboard(); renderTable(); });
     $('#f-month').addEventListener('change', e => { filters.month = e.target.value; renderDashboard(); renderTable(); });
-    $('#f-activite').addEventListener('change', e => { filters.activite = e.target.value; renderDashboard(); renderTable(); });
+    $('#f-categorie').addEventListener('change', e => { filters.categorie = e.target.value; renderDashboard(); renderTable(); });
     $('#f-type').addEventListener('change', e => { filters.type = e.target.value; renderDashboard(); renderTable(); });
     $('#f-search').addEventListener('input', e => { filters.search = e.target.value.trim(); renderTable(); });
+
+    $('#opt-include-devis').addEventListener('change', e => {
+      settings.includeDevis = e.target.checked;
+      save();
+      renderDashboard();
+      if ($('#view-compare').classList.contains('active')) renderCompare();
+    });
 
     $('#btn-import').addEventListener('click', () => $('#file-input').click());
     $('#btn-import2').addEventListener('click', () => $('#file-input').click());
@@ -780,7 +874,7 @@
 
     $('#manual-form').addEventListener('submit', submitManual);
     typeSelect().addEventListener('change', updateStatutVisibility);
-    $('#btn-cancel-edit').addEventListener('click', cancelEdit);
+    $('#btn-cancel-edit').addEventListener('click', resetForm);
 
     $('#data-tbody').addEventListener('click', e => {
       const tr = e.target.closest('tr[data-id]');
@@ -807,15 +901,14 @@
       pendingImport = null;
     }));
 
-    const cmpA = $('#cmp-a'), cmpB = $('#cmp-b');
-    cmpA.addEventListener('change', () => { compare.a = cmpA.value; renderCompare(); });
-    cmpB.addEventListener('change', () => { compare.b = cmpB.value; renderCompare(); });
-
-    $('#opt-include-devis').addEventListener('change', e => {
-      settings.includeDevis = e.target.checked;
-      save();
-      renderDashboard();
-      if ($('#view-compare').classList.contains('active')) renderCompare();
+    $('#pdf-confirm').addEventListener('click', confirmPdfImport);
+    $('#pdf-cancel').addEventListener('click', () => { closeModal('#modal-pdf'); pdfCandidates = []; });
+    $('#pdf-list').addEventListener('input', e => {
+      const idx = e.target.dataset.idx, field = e.target.dataset.field;
+      if (idx == null || !field) return;
+      const c = pdfCandidates[+idx];
+      if (!c) return;
+      c[field] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
     });
 
     let rt = null;

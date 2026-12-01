@@ -1,8 +1,9 @@
 # 📊 Suivi du Chiffre d'Affaires
 
 Application web simple et **100 % autonome** (aucune installation, aucun serveur, aucune connexion internet requise)
-pour suivre le chiffre d'affaires d'une entreprise du bâtiment : import des devis et factures en CSV ou Excel,
-base de données locale, filtres par année / mois / activité, graphiques et comparatifs.
+pour suivre le chiffre d'affaires d'une entreprise du bâtiment : import des **factures PDF**, distinction
+**CA HT Rénovation / CA HT Gros-Œuvre**, base de données locale, filtres par année / mois / catégorie,
+graphiques et comparatifs multi-années.
 
 ## 🚀 Démarrage
 
@@ -18,15 +19,37 @@ base de données locale, filtres par année / mois / activité, graphiques et co
 
 Navigateurs recommandés : Chrome, Edge ou Firefox récents.
 
-## 📥 Import des devis et factures
+## 📄 Import des factures PDF
+
+Cliquez sur **📄 Importer PDF / Excel** et sélectionnez un ou plusieurs PDF de factures :
+
+- L'application extrait automatiquement le **nom du client**, la **date** et le **montant HT**
+  (lecture du texte du PDF, sans aucune dépendance extérieure).
+- Une fenêtre de vérification s'ouvre : **tout est modifiable** (client, date, montant, part de gros-œuvre)
+  et chaque PDF peut être décoché ou retiré de l'import.
+- Par défaut, **le montant entier part en CA HT Rénovation**. Si la facture comprend une part de gros-œuvre,
+  remplissez la case **« Dont Gros-Œuvre (€) »** : ce montant est **retranché du CA HT Rénovation**.
+- Si un PDF est scanné (image sans texte), il est signalé : complétez simplement les champs à la main.
+
+## 📊 CA Rénovation vs CA Gros-Œuvre
+
+- **CA HT total** = somme des montants HT des factures (et devis acceptés si l'option est active).
+- **CA HT Gros-Œuvre** = somme des montants saisis dans « Dont Gros-Œuvre ».
+- **CA HT Rénovation** = CA HT total − CA HT Gros-Œuvre.
+
+Le tableau de bord affiche ces trois KPI, un graphique mensuel à deux séries (Rénovation / Gros-Œuvre),
+une répartition en anneau et l'évolution annuelle. Le filtre **Catégorie** du tableau de bord
+n'affiche que les lignes de renovation ou de gros-œuvre.
+
+## 📥 Import CSV / Excel (secondaire)
 
 Formats acceptés : **.csv**, **.xlsx**, **.xlsm**, **.xls** (Excel 97-2003, y compris les fichiers
 `.xls` qui sont en réalité des tables HTML ou CSV, fréquents dans les exports de logiciels de gestion).
 
-L'application reconnaît automatiquement les colonnes (en français ou anglais) :
-`Date`, `Type` (Facture/Devis), `Numéro`, `Client`, `Activité`, `Montant HT`, `TVA (%)`, `Montant TTC`, `Statut`, `Description`.
+Colonnes reconnues automatiquement (français ou anglais) :
+`Date`, `Type` (Facture/Devis), `Numéro`, `Client`, `Montant HT`, `Dont Gros-Œuvre`, `TVA (%)`, `Montant TTC`, `Statut`, `Description`.
 
-Avant l'import, un récapitulatif affiche les colonnes reconnues et un aperçu des lignes :
+Avant l'import, un récapitulatif affiche la correspondance des colonnes (modifiable) et un aperçu des lignes :
 vous validez ou annulez. Les doublons déjà présents sont ignorés (option désactivable).
 
 - Pas de fichier sous la main ? Téléchargez le **modèle CSV** depuis l'onglet *Données & import*.
@@ -35,10 +58,11 @@ vous validez ou annulez. Les doublons déjà présents sont ignorés (option dé
 
 ## 📈 Fonctionnalités
 
-- **Tableau de bord** : CA HT / TTC, nombre de documents, panier moyen, évolution vs année précédente.
-- **Graphiques** : CA par mois, répartition par activité, top 5 clients, évolution annuelle.
-- **Filtres** : année, mois, activité, type, recherche texte (client, n°, activité…).
-- **Comparatif** : deux années côte à côte, mois par mois, avec écart en € et en %.
+- **Tableau de bord** : CA HT total / Rénovation / Gros-Œuvre, facture moyenne, évolution vs année précédente.
+- **Graphiques** : CA par mois (Rénovation + Gros-Œuvre), répartition, top 5 clients, évolution annuelle.
+- **Filtres** : année, mois, catégorie (Rénovation / Gros-Œuvre), type, recherche texte (client, n°, description…).
+- **Comparatif** : cochez **2 années ou plus** — graphique mensuel multi-années et tableau mois par mois
+  avec total et écart en % entre la première et la dernière année sélectionnée.
 - **Données** : ajout/modification/suppression manuelle, export CSV, sauvegarde et restauration JSON.
 
 Par défaut, le chiffre d'affaires compte les **factures** et les **devis acceptés**
@@ -58,8 +82,10 @@ css/styles.css      Styles
 js/utils.js         Dates, montants, lecture CSV
 js/xlsx.js          Lecture des fichiers Excel .xlsx (sans dépendance)
 js/xls.js           Lecture des fichiers Excel 97-2003 .xls (sans dépendance)
+js/pdfreader.js     Lecture du texte des PDF (sans dépendance)
 js/import.js        Détection automatique des colonnes
 js/charts.js        Graphiques (canvas, sans dépendance)
 js/app.js           Logique de l'application
 assets/modele-import.csv   Modèle de fichier à remplir
+tests/              Tests unitaires et de bout en bout (Node)
 ```

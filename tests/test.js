@@ -1,8 +1,9 @@
-/* Tests Node : parsing CSV, nombres, dates, mapping, lecture .xlsx */
+/* Tests Node : parsing CSV, nombres, dates, mapping, lecture .xlsx/.xls, extraction PDF */
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 /* --- Mini DOMParser pour Node (suffisant pour les XML de xlsx) --- */
 class El {
@@ -65,6 +66,7 @@ const U = require('../js/utils.js');
 const I = require('../js/import.js');
 const X = require('../js/xlsx.js');
 const XL = require('../js/xls.js');
+const PR = require('../js/pdfreader.js');
 
 let failures = 0;
 function eq(actual, expected, label) {
@@ -103,28 +105,30 @@ const csvText = fs.readFileSync(path.join(__dirname, '..', 'assets', 'modele-imp
 eq(U.detectDelimiter(csvText), ';', 'séparateur ;');
 const rows = U.parseCSV(csvText);
 eq(rows.length, 4, '4 lignes');
-eq(rows[0], ['Date', 'Type', 'Numéro', 'Client', 'Activité', 'Montant HT', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'], 'en-têtes');
+eq(rows[0], ['Date', 'Type', 'Numéro', 'Client', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'], 'en-têtes');
 eq(U.parseCSV('a,"b;c"\nd,e\n').length, 2, 'guillemets + ; dans champ');
 eq(U.parseCSV('a,"multi\nligne",c\n').length, 1, 'retour à la ligne dans guillemets');
 
 console.log('--- mapping des colonnes ---');
 const mapping = I.mapHeaders(rows[0]);
-eq(mapping, { '0': 'date', '1': 'type', '2': 'numero', '3': 'client', '4': 'activite', '5': 'montantHT', '6': 'tauxTVA', '7': 'montantTTC', '8': 'statut', '9': 'description' }, 'modèle CSV');
+eq(mapping, { '0': 'date', '1': 'type', '2': 'numero', '3': 'client', '4': 'montantHT', '5': 'montantGO', '6': 'tauxTVA', '7': 'montantTTC', '8': 'statut', '9': 'description' }, 'modèle CSV');
 eq(I.mapHeaders(['Date', 'Total HT', 'Montant TTC', 'TVA', 'Nom client', 'Libellé']),
   { '0': 'date', '1': 'montantHT', '2': 'montantTTC', '3': 'tauxTVA', '4': 'client', '5': 'description' }, 'variantes');
 eq(I.mapHeaders(['DATE FACTURE', 'N° PIECE', 'TIERS', 'NATURE', 'MONTANT']), { '0': 'date', '1': 'numero', '2': 'client', '3': 'type', '4': 'montantHT' }, 'majuscules/variantes');
+eq(I.mapHeaders(['Date', 'Dont GO', 'Total HT']), { '0': 'date', '1': 'montantGO', '2': 'montantHT' }, 'colonne Dont GO');
 
 console.log('--- rowsToRecords ---');
 const { records, errors } = I.rowsToRecords(rows, mapping, 0, { defaultTVA: 20 });
 eq(errors.length, 0, 'aucune erreur');
 eq(records.length, 3, '3 enregistrements');
-eq(records[0], { date: '2025-01-15', type: 'facture', numero: 'FA-2025-001', client: 'M. Dupont', activite: 'Maçonnerie', montantHT: 4500, montantTTC: 5400, tauxTVA: 20, statut: '', description: 'Extension terrasse' }, 'facture 1');
+eq(records[0], { date: '2025-01-15', type: 'facture', numero: 'FA-2025-001', client: 'M. Dupont', montantHT: 4500, montantTTC: 5400, tauxTVA: 20, montantGO: 1500, statut: '', description: 'Extension terrasse + gros œuvre' }, 'facture 1 avec part gros-œuvre');
 eq(records[1].statut, 'accepte', 'devis accepté');
 eq(records[1].type, 'devis', 'type devis');
+eq(records[1].montantGO, 0, 'devis sans gros-œuvre');
 
 console.log('--- lecture .xlsx ---');
 X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
-  .then(sheets => {
+  .then(async sheets => {
     eq(sheets.length, 1, '1 feuille');
     eq(sheets[0].name, 'Ventes', 'nom de feuille');
     eq(sheets[0].rows.length, 4, '4 lignes');
@@ -138,6 +142,7 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     eq(res.errors.length, 0, 'xlsx: aucune erreur');
     eq(res.records[0].type, 'facture', 'xlsx: type facture');
     eq(res.records[0].statut, 'accepte', 'xlsx: statut accepté');
+    eq(res.records[0].montantGO, 0, 'xlsx: gros-œuvre par défaut 0');
     eq(res.records[2].type, 'devis', 'xlsx: type devis');
     eq(res.records[2].montantHT, 1200, 'xlsx: montant');
 
@@ -159,6 +164,7 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     eq(xlsRecs.errors.length, 2, 'xls: seules les 2 lignes de formules sans montant sont ignorées');
     eq(xlsRecs.records.length, 3, 'xls: 3 enregistrements');
     eq(xlsRecs.records[0].montantHT, 4500, 'xls: montant RK entier');
+    eq(xlsRecs.records[0].montantGO, 0, 'xls: gros-œuvre par défaut 0');
     eq(xlsRecs.records[2].type, 'devis', 'xls: type devis');
     eq(xlsRecs.records[2].statut, 'accepte', 'xls: statut accepté');
 
@@ -170,7 +176,27 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     eq(htmlSheets[0].rows[1][1], '1 500,50', 'html: entité &nbsp; → espace');
     eq(U.parseNumber(htmlSheets[0].rows[1][1]), 1500.5, 'html: montant avec &nbsp;');
 
+    console.log('--- lecture PDF (texte brut) ---');
+    const pdfText = await PR.extractText(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.pdf')));
+    const pdfFields = PR.extractInvoiceFields(pdfText);
+    eq(pdfText.includes('M. Dupont'), true, 'pdf: texte extrait');
+    eq(pdfFields, { client: 'M. Dupont', date: '2025-01-15', montantHT: 4500 }, 'pdf: champs extraits');
+
+    console.log('--- lecture PDF (flux compressé FlateDecode) ---');
+    const content2 = 'BT /F1 12 Tf\n50 700 Td\n(Devis N DE-2025-007) Tj\n0 -25 Td\n(Client : SCI Bellevue) Tj\n0 -25 Td\n(Date : 05/02/2025) Tj\n0 -25 Td\n(Montant HT : 1 200,50 EUR) Tj\nET';
+    const comp = zlib.deflateSync(Buffer.from(content2, 'latin1'));
+    const pdfFlate = Buffer.concat([
+      Buffer.from('%PDF-1.4\n3 0 obj\n<< /Length ' + comp.length + ' /Filter /FlateDecode >>\nstream\n'),
+      comp, Buffer.from('\nendstream\nendobj\ntrailer\n')
+    ]);
+    const flateFields = PR.extractInvoiceFields(await PR.extractText(pdfFlate));
+    eq(flateFields, { client: 'SCI Bellevue', date: '2025-02-05', montantHT: 1200.5 }, 'pdf compressé: champs extraits');
+
+    console.log('--- PDF sans texte (scanné) ---');
+    const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
+    eq(emptyFields, { client: '', date: null, montantHT: null }, 'pdf scanné: champs vides');
+
     console.log(failures === 0 ? '\n✅ Tous les tests passent' : `\n❌ ${failures} échec(s)`);
     process.exit(failures === 0 ? 0 : 1);
   })
-  .catch(err => { console.error('ERREUR xlsx:', err); process.exit(1); });
+  .catch(err => { console.error('ERREUR:', err); process.exit(1); });

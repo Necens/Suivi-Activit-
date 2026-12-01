@@ -4,16 +4,16 @@
 
   const U = typeof module !== 'undefined' && module.exports ? require('./utils.js') : global.Utils;
 
-  const FIELDS = ['date', 'type', 'numero', 'client', 'activite', 'montantHT', 'montantTTC', 'tauxTVA', 'statut', 'description'];
+  const FIELDS = ['date', 'type', 'numero', 'client', 'montantHT', 'montantTTC', 'tauxTVA', 'montantGO', 'statut', 'description'];
 
   const PATTERNS = [
     ['date', [/^date/, /^jour/]],
     ['type', [/^type/, /^nature/, /^typedoc/]],
     ['numero', [/^n(um|°|$)/, /^ref/, /^piece/, /numero/]],
     ['client', [/^client/, /^nom/, /^tiers/, /^societe/, /^raison/]],
-    ['activite', [/activite/, /^metier/, /categor/, /^chantier/, /prestation/, /^travail/, /^affaire/, /^typetravaux/, /^travaux/]],
     ['montantHT', [/^montantht/, /^totalht/, /^ht$/, /^montanthors/, /^montant$/, /^total$/, /^somme$/, /^netht/, /^baseht/, /^montantfacture/, /^credit$/]],
     ['montantTTC', [/ttc/, /^totalttc/, /^netapayer/, /^totalapayer/, /^netttc/, /^montantapayer/]],
+    ['montantGO', [/gros/, /^go$/, /^dontgo/, /^partiego/]],
     ['tauxTVA', [/^tva/, /tauxtva/, /tauxdetva/, /^pourcentagetva/, /^pourcentagetaxes/]],
     ['statut', [/^statut/, /^etat$/, /status/, /^reglement/, /^paiement/]],
     ['description', [/description/, /libelle/, /commentaire/, /^objet/, /^note/, /^detail/, /^chantier/]]
@@ -21,8 +21,8 @@
 
   const FIELD_LABELS = {
     date: 'Date', type: 'Type (facture/devis)', numero: 'N° pièce',
-    client: 'Client', activite: 'Activité', montantHT: 'Montant HT',
-    montantTTC: 'Montant TTC', tauxTVA: 'TVA (%)', statut: 'Statut',
+    client: 'Client', montantHT: 'Montant HT',
+    montantTTC: 'Montant TTC', tauxTVA: 'TVA (%)', montantGO: 'Dont Gros-Œuvre', statut: 'Statut',
     description: 'Description'
   };
 
@@ -84,8 +84,8 @@
       const row = rows[i];
       if (!row || !row.some(c => String(c == null ? '' : c).trim() !== '')) continue;
       const rec = {
-        date: null, type: '', numero: '', client: '', activite: '',
-        montantHT: null, montantTTC: null, tauxTVA: null, statut: '', description: ''
+        date: null, type: '', numero: '', client: '',
+        montantHT: null, montantTTC: null, tauxTVA: null, montantGO: 0, statut: '', description: ''
       };
       for (const [idxStr, field] of Object.entries(mapping)) {
         const v = row[+idxStr];
@@ -95,9 +95,9 @@
           case 'type': rec.type = normType(v) || ''; break;
           case 'numero': rec.numero = String(v).trim(); break;
           case 'client': rec.client = String(v).trim(); break;
-          case 'activite': rec.activite = String(v).trim(); break;
           case 'montantHT': rec.montantHT = U.parseNumber(v); break;
           case 'montantTTC': rec.montantTTC = U.parseNumber(v); break;
+          case 'montantGO': rec.montantGO = U.parseNumber(v) || 0; break;
           case 'tauxTVA': rec.tauxTVA = U.parseNumber(v); break;
           case 'statut': rec.statut = normStatut(v); break;
           case 'description': rec.description = String(v).trim(); break;

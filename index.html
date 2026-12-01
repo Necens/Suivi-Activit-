@@ -16,8 +16,8 @@
           <input type="checkbox" id="opt-include-devis" checked>
           <span>Inclure les devis acceptés</span>
         </label>
-        <button id="btn-import" class="btn primary">📥 Importer CSV / Excel</button>
-        <input type="file" id="file-input" accept=".csv,.txt,.xlsx,.xlsm,.xls" hidden>
+        <button id="btn-import" class="btn primary">📄 Importer PDF / Excel</button>
+        <input type="file" id="file-input" accept=".pdf,.csv,.txt,.xlsx,.xlsm,.xls" multiple hidden>
       </div>
     </div>
     <nav class="tabs">
@@ -32,11 +32,12 @@
     <!-- État vide -->
     <section id="empty-state" class="card empty-state hidden">
       <h2>Bienvenue !</h2>
-      <p>Importez vos devis et factures au format <strong>CSV</strong> ou <strong>Excel (.xlsx, .xls)</strong>
-        pour générer automatiquement votre base de chiffre d'affaires :
-        filtres par année, mois et activité, graphiques et comparatifs.</p>
+      <p>Importez vos <strong>factures PDF</strong> : le client, la date et le montant HT sont extraits
+        automatiquement, puis tout est modifiable avant validation. Les montants partent en
+        <strong>CA HT Rénovation</strong>, avec une case « Gros-Œuvre » à remplir si besoin.
+        Les imports <strong>CSV / Excel (.xlsx, .xls)</strong> restent possibles.</p>
       <div class="empty-actions">
-        <button id="empty-import" class="btn primary">📥 Importer mes fichiers</button>
+        <button id="empty-import" class="btn primary">📄 Importer mes factures</button>
         <button id="empty-sample" class="btn">✨ Voir avec des données d'exemple</button>
       </div>
       <p class="hint">Pas encore de fichier ? <a href="#" id="btn-template-empty">Téléchargez le modèle CSV</a> pour préparer vos données.</p>
@@ -62,8 +63,12 @@
           </select>
         </div>
         <div class="filter">
-          <label>Activité</label>
-          <select id="f-activite"><option value="all">Toutes</option></select>
+          <label>Catégorie</label>
+          <select id="f-categorie">
+            <option value="all">Toutes</option>
+            <option value="reno">Rénovation</option>
+            <option value="go">Gros-Œuvre</option>
+          </select>
         </div>
         <div class="filter">
           <label>Type</label>
@@ -77,20 +82,20 @@
 
       <div class="kpi-grid">
         <div class="kpi card">
-          <div class="kpi-label">Chiffre d'affaires HT</div>
+          <div class="kpi-label">CA HT total</div>
           <div class="kpi-value" id="kpi-total">0 €</div>
           <div class="kpi-delta" id="kpi-delta" style="display:none"></div>
         </div>
         <div class="kpi card">
-          <div class="kpi-label">Chiffre d'affaires TTC</div>
-          <div class="kpi-value" id="kpi-ttc">0 €</div>
+          <div class="kpi-label">CA HT Rénovation</div>
+          <div class="kpi-value" id="kpi-reno">0 €</div>
         </div>
         <div class="kpi card">
-          <div class="kpi-label">Documents comptés</div>
-          <div class="kpi-value" id="kpi-count">0</div>
+          <div class="kpi-label">CA HT Gros-Œuvre</div>
+          <div class="kpi-value" id="kpi-go">0 €</div>
         </div>
         <div class="kpi card">
-          <div class="kpi-label">Panier moyen HT</div>
+          <div class="kpi-label">Facture moyenne HT</div>
           <div class="kpi-value" id="kpi-avg">0 €</div>
         </div>
       </div>
@@ -101,8 +106,8 @@
           <canvas id="chart-monthly"></canvas>
         </div>
         <div class="card chart-card">
-          <h3>Répartition par activité</h3>
-          <canvas id="chart-activity"></canvas>
+          <h3>Rénovation / Gros-Œuvre</h3>
+          <canvas id="chart-repartition"></canvas>
         </div>
       </div>
 
@@ -122,15 +127,10 @@
     <section id="view-compare" class="view">
       <div class="card compare-controls">
         <div class="filter">
-          <label>Année A</label>
-          <select id="cmp-a"></select>
+          <label>Années à comparer</label>
+          <div id="cmp-years" class="cmp-years"></div>
         </div>
-        <div class="compare-vs">vs</div>
-        <div class="filter">
-          <label>Année B</label>
-          <select id="cmp-b"></select>
-        </div>
-        <span class="hint">Le comparatif utilise les filtres d'activité, mois et type du tableau de bord.</span>
+        <span class="hint">Cochez 2 années ou plus. Le comparatif utilise les filtres de catégorie, mois et type du tableau de bord.</span>
       </div>
       <div id="compare-empty" class="card empty-state hidden">
         <p>Aucune donnée à comparer. Importez d'abord vos factures ou devis.</p>
@@ -143,9 +143,7 @@
         <div class="card table-card">
           <table class="data-table compare-table">
             <thead>
-              <tr><th>Mois</th><th id="compare-head-a" class="num">Année A</th>
-                  <th id="compare-head-b" class="num">Année B</th>
-                  <th class="num">Écart</th><th class="num">Écart %</th></tr>
+              <tr id="compare-head"></tr>
             </thead>
             <tbody id="compare-tbody"></tbody>
           </table>
@@ -159,8 +157,8 @@
         <div class="data-toolbar">
           <h3>Import / Export</h3>
           <div class="toolbar-actions">
-            <button id="btn-template" class="btn">📄 Télécharger le modèle CSV</button>
-            <button id="btn-import2" class="btn">📥 Importer</button>
+            <button id="btn-import2" class="btn primary">📄 Importer PDF / Excel</button>
+            <button id="btn-template" class="btn">📄 Modèle CSV</button>
             <button id="btn-export-csv" class="btn">⬇️ Export CSV</button>
             <button id="btn-export-json" class="btn">💾 Sauvegarde (JSON)</button>
             <label class="btn">♻️ Restaurer<input type="file" id="restore-input" accept=".json" hidden></label>
@@ -192,13 +190,12 @@
             <input type="text" name="client" placeholder="Nom du client">
           </div>
           <div class="field">
-            <label>Activité</label>
-            <input type="text" name="activite" list="dl-activite" placeholder="Maçonnerie, Peinture…">
-            <datalist id="dl-activite"></datalist>
-          </div>
-          <div class="field">
             <label>Montant HT *</label>
             <input type="text" name="montant" inputmode="decimal" placeholder="1500,00" required>
+          </div>
+          <div class="field">
+            <label>Dont Gros-Œuvre (€)</label>
+            <input type="text" name="montantGO" inputmode="decimal" placeholder="0,00">
           </div>
           <div class="field">
             <label>TVA (%)</label>
@@ -221,12 +218,13 @@
             <button type="button" class="btn hidden" id="btn-cancel-edit">Annuler la modification</button>
           </div>
         </form>
+        <p class="hint">Le montant saisi dans « Dont Gros-Œuvre » est déduit du CA HT Rénovation : le reste va en Rénovation.</p>
       </div>
 
       <div class="card table-card">
         <div class="table-head">
           <h3>Lignes enregistrées</h3>
-          <input type="search" id="f-search" placeholder="🔍 Rechercher (client, n°, activité…)">
+          <input type="search" id="f-search" placeholder="🔍 Rechercher (client, n°, description…)">
           <span id="table-count" class="hint"></span>
         </div>
         <div class="table-scroll">
@@ -237,10 +235,10 @@
                 <th data-sort="type">Type</th>
                 <th>N°</th>
                 <th>Client</th>
-                <th>Activité</th>
                 <th data-sort="montantHT" class="num">Montant HT</th>
+                <th data-sort="montantGO" class="num">Dont G.O.</th>
+                <th class="num">CA Rénovation</th>
                 <th class="num">TVA</th>
-                <th data-sort="ttc" class="num">Montant TTC</th>
                 <th>Statut</th>
                 <th></th>
               </tr>
@@ -252,7 +250,26 @@
     </section>
   </main>
 
-  <!-- Modale d'import -->
+  <!-- Modale d'import PDF -->
+  <div class="modal hidden" id="modal-pdf">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Importer des factures PDF</h3>
+        <button class="icon-btn modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint">Vérifiez et corrigez les informations extraites de chaque PDF — tout est modifiable.
+          Par défaut le montant part en <strong>CA HT Rénovation</strong> ; remplissez « Dont Gros-Œuvre » pour la part de gros œuvre.</p>
+        <div id="pdf-list"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" id="pdf-cancel">Annuler</button>
+        <button class="btn primary" id="pdf-confirm">Importer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale d'import CSV / Excel -->
   <div class="modal hidden" id="modal-import">
     <div class="modal-box">
       <div class="modal-head">
@@ -294,6 +311,7 @@
   <script src="js/utils.js"></script>
   <script src="js/xlsx.js"></script>
   <script src="js/xls.js"></script>
+  <script src="js/pdfreader.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/import.js"></script>
   <script src="js/app.js"></script>

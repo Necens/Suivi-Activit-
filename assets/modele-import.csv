@@ -1,4 +1,4 @@
-Date;Type;Numéro;Client;Activité;Montant HT;TVA (%);Montant TTC;Statut;Description
-15/01/2025;Facture;FA-2025-001;M. Dupont;Maçonnerie;4500,00;20;5400,00;;Extension terrasse
-20/01/2025;Devis;DE-2025-014;Mme Martin;Peinture;1200,00;20;1440,00;Accepté;Rafraîchissement salon
-05/02/2025;Facture;FA-2025-002;SCI Bellevue;Plomberie;890,50;20;1068,60;;Réparation fuite
+Date;Type;Numéro;Client;Montant HT;Dont Gros-Œuvre;TVA (%);Montant TTC;Statut;Description
+15/01/2025;Facture;FA-2025-001;M. Dupont;4500,00;1500,00;20;5400,00;;Extension terrasse + gros œuvre
+20/01/2025;Devis;DE-2025-014;Mme Martin;1200,00;;20;1440,00;Accepté;Rafraîchissement salon
+05/02/2025;Facture;FA-2025-002;SCI Bellevue;890,50;;20;1068,60;;Réparation fuite

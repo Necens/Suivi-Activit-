@@ -421,3 +421,51 @@ td.down, .down { color: #b91c1c; font-weight: 600; }
 .map-field select { font-size: 13px; padding: 6px 8px; }
 
 .warning { color: #b45309; font-size: 13px; font-weight: 600; margin: 6px 0; }
+
+/* ---------- Comparatif multi-années ---------- */
+
+.cmp-years { display: flex; gap: 12px; flex-wrap: wrap; padding-top: 6px; }
+
+.cmp-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fff;
+}
+.cmp-check:hover { border-color: var(--primary); }
+.cmp-check input { width: 15px; height: 15px; accent-color: var(--primary); }
+
+/* ---------- Import PDF ---------- */
+
+.pdf-item {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+
+.pdf-item.warn { border-color: #fcd34d; background: #fffbeb; }
+
+.pdf-item-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.pdf-item-head span { font-weight: 600; color: var(--text); }
+
+.pdf-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.pdf-fields input { font-size: 13.5px; }
