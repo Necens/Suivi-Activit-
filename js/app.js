@@ -519,6 +519,28 @@
       : 'Répartition supérieure au montant HT de ' + U.money(-rest);
   }
 
+  function syncCatParts(changedPart) {
+    const cat = formField('categorie').value || CAT_RENO;
+    const ht = U.parseNumber(formField('montant').value);
+    if (changedPart === undefined) {
+      $$('#cat-parts [data-part]').forEach(inp => {
+        inp.value = inp.dataset.part === cat && ht != null ? String(ht) : '';
+      });
+      return;
+    }
+    if (changedPart === cat) return;
+    const sel = $$('#cat-parts [data-part]').find(inp => inp.dataset.part === cat);
+    if (!sel || ht == null) return;
+    let others = 0;
+    $$('#cat-parts [data-part]').forEach(inp => {
+      if (inp.dataset.part === cat) return;
+      const n = U.parseNumber(inp.value);
+      if (n != null && n > 0) others += n;
+    });
+    const val = Math.round((ht - others) * 100) / 100;
+    sel.value = val === 0 ? '' : String(val);
+  }
+
   function deleteRecord(id) {
     const r = records.find(x => x.id === id);
     if (!r) return;
@@ -1110,9 +1132,14 @@
         }
         refreshAll();
       }
+      syncCatParts();
+      updateRestHint();
     });
-    $('#cat-parts').addEventListener('input', updateRestHint);
-    formField('montant').addEventListener('input', updateRestHint);
+    $('#cat-parts').addEventListener('input', e => {
+      syncCatParts(e.target.dataset ? e.target.dataset.part : undefined);
+      updateRestHint();
+    });
+    formField('montant').addEventListener('input', () => { syncCatParts(null); updateRestHint(); });
     $('#btn-cancel-edit').addEventListener('click', resetForm);
 
     $('#data-tbody').addEventListener('click', e => {

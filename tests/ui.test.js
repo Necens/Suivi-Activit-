@@ -88,11 +88,11 @@ async function main() {
   field('categorie').value = 'Rénovation';
   field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   field('montant').value = '1 500,50';
+  field('montant').dispatchEvent(new window.Event('input', { bubbles: true }));
+  eq($('#cat-parts [data-part="Rénovation"]').value, '1500.5', 'montant HT renseigné dans la catégorie choisie');
   $('#cat-parts [data-part="Gros-Œuvre"]').value = '300,50';
   $('#cat-parts [data-part="Gros-Œuvre"]').dispatchEvent(new window.Event('input', { bubbles: true }));
-  eq($('#cat-parts-hint').textContent.includes('Reste à répartir'), true, 'indicateur de répartition restante');
-  $('#cat-parts [data-part="Rénovation"]').value = '1 200';
-  $('#cat-parts [data-part="Rénovation"]').dispatchEvent(new window.Event('input', { bubbles: true }));
+  eq($('#cat-parts [data-part="Rénovation"]').value, '1200', 'catégorie choisie réduite des montants dispatchés');
   eq($('#cat-parts-hint').textContent.includes('entièrement réparti'), true, 'répartition complète détectée');
   field('tva').value = '20';
   $('#manual-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
