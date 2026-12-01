@@ -156,19 +156,18 @@
     const total = sumBy(ca, r => r.montantHT || 0);
     const go = sumCategory(ca, CAT_GO);
     const reno = sumCategory(ca, CAT_RENO);
-    const count = ca.length;
 
     $('#kpi-total').textContent = U.money(total);
     $('#kpi-reno').textContent = U.money(reno);
     $('#kpi-go').textContent = U.money(go);
-    $('#kpi-avg').textContent = U.money(count ? total / count : 0);
 
-    const catWrap = $('#kpi-cats');
-    if (catWrap) {
-      catWrap.innerHTML = settings.categories
+    const kpiGrid = $('#kpi-grid');
+    if (kpiGrid) {
+      Array.from(kpiGrid.querySelectorAll('.kpi-cat')).forEach(el => el.remove());
+      kpiGrid.insertAdjacentHTML('beforeend', settings.categories
         .filter(c => c.nom !== CAT_RENO && c.nom !== CAT_GO)
-        .map(c => `<div class="kpi card"><div class="kpi-label">CA HT ${esc(c.nom)}</div><div class="kpi-value">${U.money(sumCategory(ca, c.nom))}</div></div>`)
-        .join('');
+        .map(c => `<div class="kpi card kpi-cat"><div class="kpi-label">CA HT ${esc(c.nom)}</div><div class="kpi-value">${U.money(sumCategory(ca, c.nom))}</div></div>`)
+        .join(''));
     }
 
     const badge = $('#kpi-delta');

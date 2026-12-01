@@ -170,6 +170,9 @@ select:focus, input:focus { outline: 2px solid #bfdbfe; border-color: var(--prim
 .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
 .kpi-value { font-size: 26px; font-weight: 700; margin-top: 6px; }
 
+.kpi-main { grid-column: span 2; }
+.kpi-main .kpi-value { font-size: 32px; }
+
 .kpi-delta {
   display: inline-block;
   margin-top: 8px;
