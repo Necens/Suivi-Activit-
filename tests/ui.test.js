@@ -59,6 +59,7 @@ async function main() {
   $('#btn-add-cat').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
   eq($('#f-categorie').innerHTML.includes('Entretien'), true, 'catégorie ajoutée au menu déroulant');
+  eq($('#kpi-cats').textContent.includes('Entretien'), true, 'KPI CA HT par catégorie affiché');
 
   /* Ajout manuel avec part gros-œuvre et catégorie */
   const field = name => $('#manual-form [name="' + name + '"]');
@@ -220,6 +221,9 @@ async function main() {
   eq($('#compare-head').innerHTML.includes('Écart'), true, 'colonne Écart présente');
 
   eq($('#data-tbody').querySelectorAll('tr').length > 0, true, 'tableau de données rempli');
+  eq($('#data-table thead').textContent.includes('Rénovation') && $('#data-table thead').textContent.includes('Gros-Œuvre'),
+    true, 'colonnes Rénovation / Gros-Œuvre dans le tableau');
+  eq($('#data-table thead').textContent.includes('Maçonnerie'), true, 'colonne des catégories personnalisées dans le tableau');
 
   console.log(failures === 0 ? '\n✅ Parcours UI complet validé' : `\n❌ ${failures} échec(s)`);
   process.exit(failures === 0 ? 0 : 1);

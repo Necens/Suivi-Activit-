@@ -163,6 +163,14 @@
     $('#kpi-go').textContent = U.money(go);
     $('#kpi-avg').textContent = U.money(count ? total / count : 0);
 
+    const catWrap = $('#kpi-cats');
+    if (catWrap) {
+      catWrap.innerHTML = settings.categories
+        .filter(c => c.nom !== CAT_RENO && c.nom !== CAT_GO)
+        .map(c => `<div class="kpi card"><div class="kpi-label">CA HT ${esc(c.nom)}</div><div class="kpi-value">${U.money(sumCategory(ca, c.nom))}</div></div>`)
+        .join('');
+    }
+
     const badge = $('#kpi-delta');
     if (filters.year !== 'all') {
       const prev = { ...filters, year: String(+filters.year - 1) };
@@ -337,12 +345,24 @@
     });
 
     $('#table-count').textContent = list.length + ' ligne' + (list.length > 1 ? 's' : '');
+    const catNames = settings.categories.map(c => c.nom);
+    $('#data-table thead tr').innerHTML = [
+      '<th data-sort="date">Date</th>',
+      '<th data-sort="type">Type</th>',
+      '<th>N°</th>',
+      '<th>Client</th>',
+      '<th data-sort="categorie">Catégorie</th>',
+      '<th data-sort="montantHT" class="num">Montant HT</th>',
+      '<th data-sort="montantGO" class="num">Dont G.O.</th>'
+    ].concat(catNames.map(n => `<th class="num">${esc(n)}</th>`)).concat(['<th></th>']).join('');
     const body = $('#data-tbody');
     if (!list.length) {
-      body.innerHTML = '<tr><td colspan="8" class="empty-cell">Aucune ligne. Importez des PDF de factures ou ajoutez une saisie manuelle.</td></tr>';
+      body.innerHTML = `<tr><td colspan="${8 + catNames.length}" class="empty-cell">Aucune ligne. Importez des PDF de factures ou ajoutez une saisie manuelle.</td></tr>`;
       return;
     }
-    body.innerHTML = list.map(r => `
+    body.innerHTML = list.map(r => {
+      const parts = recordParts(r);
+      return `
       <tr data-id="${r.id}">
         <td>${formatDateFr(r.date)}</td>
         <td><span class="tag ${r.type}">${r.type === 'facture' ? 'Facture' : 'Devis'}</span></td>
@@ -351,11 +371,13 @@
         <td>${esc(r.categorie)}</td>
         <td class="num">${U.money(r.montantHT || 0)}</td>
         <td class="num">${r.montantGO ? U.money(r.montantGO) : '—'}</td>
+        ${catNames.map(n => `<td class="num">${parts[n] ? U.money(parts[n]) : '—'}</td>`).join('')}
         <td class="row-actions">
           <button class="icon-btn edit" title="Modifier">✏️</button>
           <button class="icon-btn del" title="Supprimer">🗑️</button>
         </td>
-      </tr>`).join('');
+      </tr>`;
+    }).join('');
   }
 
   function formatDateFr(iso) {

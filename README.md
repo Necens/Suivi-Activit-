@@ -86,7 +86,8 @@ vous validez ou annulez. Les doublons déjà présents sont ignorés (option dé
 
 ## 📈 Fonctionnalités
 
-- **Tableau de bord** : CA HT total / Rénovation / Gros-Œuvre, facture moyenne, évolution vs année précédente.
+- **Tableau de bord** : CA HT total / Rénovation / Gros-Œuvre **et une carte par catégorie créée**, facture moyenne, évolution vs année précédente.
+- **Tableau des données** : une colonne par catégorie (Rénovation, Gros-Œuvre, catégories créées) montrant la part du montant allouée à chacune.
 - **Graphiques** : CA par mois (Rénovation + Gros-Œuvre), répartition Rénovation / Gros-Œuvre, répartition par catégorie, top 5 clients, évolution annuelle.
 - **Filtres** : année, mois, catégorie (Rénovation, Gros-Œuvre et vos catégories), recherche texte (client, n°, catégorie…).
 - **Comparatif** : cochez **2 années ou plus** — graphique mensuel multi-années et tableau mois par mois
