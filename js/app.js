@@ -264,9 +264,24 @@
 
   function renderYearsChart(ca) {
     const years = Array.from(new Set(ca.map(r => r.date.slice(0, 4)))).sort();
-    const reno = { label: 'Rénovation', color: '#10b981', values: years.map(y => sumCategory(ca.filter(r => r.date.slice(0, 4) === y), CAT_RENO)) };
-    const go = { label: 'Gros-Œuvre', color: '#f59e0b', values: years.map(y => sumCategory(ca.filter(r => r.date.slice(0, 4) === y), CAT_GO)) };
-    C.bar($('#chart-years'), years, [reno, go], { legend: true, emptyMsg: 'Aucune donnée' });
+    const byYear = y => ca.filter(r => r.date.slice(0, 4) === y);
+    const series = [
+      { label: 'Rénovation', color: '#10b981', values: years.map(y => sumCategory(byYear(y), CAT_RENO)) },
+      { label: 'Gros-Œuvre', color: '#f59e0b', values: years.map(y => sumCategory(byYear(y), CAT_GO)) }
+    ];
+    let ci = 3;
+    settings.categories
+      .filter(c => c.nom !== CAT_RENO && c.nom !== CAT_GO)
+      .forEach(c => {
+        if (sumCategory(ca, c.nom) <= 0) return;
+        series.push({
+          label: c.nom,
+          color: U.PALETTE[ci % U.PALETTE.length],
+          values: years.map(y => sumCategory(byYear(y), c.nom))
+        });
+        ci++;
+      });
+    C.bar($('#chart-years'), years, series, { legend: true, emptyMsg: 'Aucune donnée' });
   }
 
   /* ---------- Comparatif multi-années ---------- */
