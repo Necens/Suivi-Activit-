@@ -169,13 +169,12 @@
     $('#kpi-reno').textContent = U.money(reno);
     $('#kpi-go').textContent = U.money(go);
 
-    const kpiGrid = $('#kpi-grid');
-    if (kpiGrid) {
-      Array.from(kpiGrid.querySelectorAll('.kpi-cat')).forEach(el => el.remove());
-      kpiGrid.insertAdjacentHTML('beforeend', settings.categories
+    const catWrap = $('#kpi-cats');
+    if (catWrap) {
+      catWrap.innerHTML = settings.categories
         .filter(c => c.nom !== CAT_RENO && c.nom !== CAT_GO)
-        .map(c => `<div class="kpi card kpi-cat"><div class="kpi-label">CA HT ${esc(c.nom)}</div><div class="kpi-value">${U.money(sumCategory(ca, c.nom))}</div></div>`)
-        .join(''));
+        .map(c => `<div class="kpi card"><div class="kpi-label">CA HT ${esc(c.nom)}</div><div class="kpi-value">${U.money(sumCategory(ca, c.nom))}</div></div>`)
+        .join('');
     }
 
     const badge = $('#kpi-delta');

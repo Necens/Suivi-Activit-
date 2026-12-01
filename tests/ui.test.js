@@ -59,7 +59,8 @@ async function main() {
   $('#btn-add-cat').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
   eq($('#f-categorie').innerHTML.includes('Entretien'), true, 'catégorie ajoutée au menu déroulant');
-  eq($('#kpi-grid').textContent.includes('Entretien'), true, 'KPI CA HT par catégorie affiché');
+  eq($('#kpi-cats').textContent.includes('Entretien'), true, 'KPI CA HT par catégorie affiché');
+  eq($('#kpi-grid').textContent.includes('Entretien'), false, 'Les cartes catégories sont hors de la première ligne KPI');
 
   /* Ajout manuel avec part gros-œuvre et catégorie */
   const field = name => $('#manual-form [name="' + name + '"]');
