@@ -51,17 +51,18 @@ async function main() {
   eq(window.__errors, [], 'aucune erreur JS au chargement');
   eq(visible('#empty-state'), true, 'état vide affiché');
 
-  /* Catégories et sous-catégories */
-  $('#new-cat').value = 'Maçonnerie';
-  $('#btn-add-cat').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-  await new Promise(r => setTimeout(r, 20));
-  eq($('#cat-list').textContent.includes('Maçonnerie'), true, 'catégorie créée');
-  eq($('#f-cat').innerHTML.includes('Maçonnerie'), true, 'filtre catégorie alimenté');
+  /* Catégories : sous-catégorie dans Rénovation, catégorie personnalisée */
+  eq($('#f-categorie').innerHTML.includes('Rénovation') && $('#f-categorie').innerHTML.includes('Gros-Œuvre'),
+    true, 'menu Catégorie : Rénovation et Gros-Œuvre présentes');
   const subInput = $('#cat-list input[data-new-sub="0"]');
   subInput.value = 'Terrasse';
   $('#cat-list [data-add-sub="0"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
-  eq($('#cat-list').textContent.includes('Terrasse'), true, 'sous-catégorie ajoutée');
+  eq($('#cat-list').textContent.includes('Terrasse'), true, 'sous-catégorie créée dans Rénovation');
+  $('#new-cat').value = 'Entretien';
+  $('#btn-add-cat').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq($('#f-categorie').innerHTML.includes('Entretien'), true, 'catégorie ajoutée au menu déroulant');
 
   /* Ajout manuel avec part gros-œuvre et catégorie */
   const field = name => $('#manual-form [name="' + name + '"]');
@@ -69,10 +70,16 @@ async function main() {
   field('type').value = 'facture';
   field('numero').value = 'FA-1';
   field('client').value = 'Client Test';
-  field('categorie').value = 'Maçonnerie';
+  field('categorie').value = 'Rénovation';
   field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   eq(field('sousCategorie').innerHTML.includes('Terrasse'), true, 'sous-catégories liées à la catégorie');
   field('sousCategorie').value = 'Terrasse';
+  eq($('#go-field').classList.contains('hidden'), false, 'case Gros-Œuvre visible pour Rénovation');
+  field('categorie').value = 'Entretien';
+  field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
+  eq($('#go-field').classList.contains('hidden'), true, 'case Gros-Œuvre masquée pour une autre catégorie');
+  field('categorie').value = 'Rénovation';
+  field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   field('montant').value = '1 500,50';
   field('montantGO').value = '300,50';
   field('tva').value = '20';
@@ -105,13 +112,13 @@ async function main() {
   await new Promise(r => setTimeout(r, 50));
   eq(visible('#modal-import'), false, 'modale fermée après confirmation');
   eq(window.__errors, [], 'aucune erreur JS pendant l\'import CSV');
-  eq($('#f-cat').innerHTML.includes('Peinture'), true, 'catégories du CSV enregistrées');
-  $('#f-cat').value = 'Peinture';
-  $('#f-cat').dispatchEvent(new window.Event('change', { bubbles: true }));
+  eq($('#f-categorie').innerHTML.includes('Peinture'), true, 'catégories du CSV enregistrées');
+  $('#f-categorie').value = 'Peinture';
+  $('#f-categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
   eq($('#data-tbody').innerHTML.includes('Peinture'), true, 'filtre par catégorie fonctionnel');
-  $('#f-cat').value = 'all';
-  $('#f-cat').dispatchEvent(new window.Event('change', { bubbles: true }));
+  $('#f-categorie').value = 'all';
+  $('#f-categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
 
   /* Import XLSX */
@@ -147,19 +154,17 @@ async function main() {
   const pdfGO = $('#pdf-list input[data-field="montantGO"]');
   pdfGO.value = '1500';
   pdfGO.dispatchEvent(new window.Event('input', { bubbles: true }));
-  const pdfCat = $('#pdf-list select[data-field="categorie"]');
-  pdfCat.value = 'Maçonnerie';
-  pdfCat.dispatchEvent(new window.Event('change', { bubbles: true }));
   const pdfSub = $('#pdf-list select[data-field="sousCategorie"]');
-  eq(pdfSub.innerHTML.includes('Terrasse'), true, 'sous-catégories liées dans la modale PDF');
+  eq(pdfSub.innerHTML.includes('Terrasse'), true, 'sous-catégories de Rénovation dans la modale PDF');
   pdfSub.value = 'Terrasse';
   pdfSub.dispatchEvent(new window.Event('change', { bubbles: true }));
+  eq($('#pdf-list [data-go-for="0"]').classList.contains('hidden'), false, 'case Gros-Œuvre visible dans la modale PDF');
   $('#pdf-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await new Promise(r => setTimeout(r, 50));
   eq(visible('#modal-pdf'), false, 'modale PDF fermée après confirmation');
   eq(window.__errors, [], 'aucune erreur JS pendant l\'import PDF');
   eq($('#data-tbody').innerHTML.includes('M. Dupont'), true, 'facture PDF dans le tableau');
-  eq($('#data-tbody').innerHTML.includes('Maçonnerie'), true, 'catégorie de la facture PDF enregistrée');
+  eq($('#data-tbody').innerHTML.includes('Rénovation'), true, 'catégorie par défaut de la facture PDF');
   const goAfter = norm($('#kpi-go').textContent);
   console.log('  info CA Gros-Œuvre après import PDF :', goAfter);
 
@@ -185,7 +190,7 @@ async function main() {
   $('#f-year').dispatchEvent(new window.Event('change', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
   eq(window.__errors, [], 'aucune erreur JS avec filtre année');
-  $('#f-categorie').value = 'reno';
+  $('#f-categorie').value = 'Rénovation';
   $('#f-categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
   eq(window.__errors, [], 'aucune erreur JS avec filtre catégorie');

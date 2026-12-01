@@ -9,7 +9,7 @@
 
   let records = [];
   let settings = { includeDevis: true, defaultTVA: 20 };
-  let filters = { year: 'all', month: 'all', categorie: 'all', cat: 'all', sub: 'all', type: 'all', search: '' };
+  let filters = { year: 'all', month: 'all', categorie: 'all', sub: 'all', type: 'all', search: '' };
   let compareYears = [];
   let editingId = null;
   let pendingImport = null;
@@ -23,8 +23,23 @@
 
   /* ---------- Calculs Rénovation / Gros-Œuvre ---------- */
 
-  function goAmount(rec) { return rec.montantGO || 0; }
-  function renoAmount(rec) { return (rec.montantHT || 0) - goAmount(rec); }
+  const CAT_RENO = 'Rénovation', CAT_GO = 'Gros-Œuvre';
+
+  /* Répartition d'une ligne entre catégories : une facture de catégorie
+     Rénovation dont une part est saisie en « Dont Gros-Œuvre » alimente les deux. */
+  function recordParts(rec) {
+    const ht = rec.montantHT || 0;
+    const go = rec.montantGO || 0;
+    const cat = rec.categorie || CAT_RENO;
+    if (cat === CAT_RENO && go > 0) return { [CAT_RENO]: ht - go, [CAT_GO]: go };
+    return { [cat]: ht };
+  }
+
+  function sumCategory(list, cat) {
+    let s = 0;
+    list.forEach(r => { const p = recordParts(r); if (p[cat]) s += p[cat]; });
+    return s;
+  }
 
   /* ---------- Catégories & sous-catégories ---------- */
 
@@ -73,13 +88,25 @@
       }
     } catch (e) { console.error('Lecture des données impossible', e); }
     if (!Array.isArray(settings.categories)) settings.categories = [];
+    const renoCat = settings.categories.find(c => c.nom === CAT_RENO) || { nom: CAT_RENO, sousCategories: [] };
+    const goCat = settings.categories.find(c => c.nom === CAT_GO) || { nom: CAT_GO, sousCategories: [] };
+    settings.categories.filter(c => c.nom !== CAT_RENO && c.nom !== CAT_GO).forEach(c => {
+      [c.nom].concat(c.sousCategories || []).forEach(s => {
+        if (!renoCat.sousCategories.includes(s)) renoCat.sousCategories.push(s);
+      });
+    });
+    settings.categories = [renoCat, goCat];
     records.forEach(r => {
       if (r.montantGO == null) r.montantGO = 0;
       if (r.activite) {
-        if (!r.categorie) r.categorie = r.activite;
+        if (!r.sousCategorie) r.sousCategorie = r.activite;
         delete r.activite;
       }
-      if (r.categorie == null) r.categorie = '';
+      const cat = String(r.categorie || '').trim();
+      if (!cat || !settings.categories.some(c => c.nom === cat)) {
+        if (cat && !renoCat.sousCategories.includes(cat)) renoCat.sousCategories.push(cat);
+        r.categorie = CAT_RENO;
+      }
       if (r.sousCategorie == null) r.sousCategorie = '';
       ensureCategory(r.categorie, r.sousCategorie);
     });
@@ -109,9 +136,7 @@
     return records.filter(r => {
       if (filters.year !== 'all' && r.date.slice(0, 4) !== filters.year) return false;
       if (filters.month !== 'all' && +r.date.slice(5, 7) !== +filters.month) return false;
-      if (filters.categorie === 'go' && !(goAmount(r) > 0)) return false;
-      if (filters.categorie === 'reno' && !(renoAmount(r) > 0)) return false;
-      if (filters.cat !== 'all' && r.categorie !== filters.cat) return false;
+      if (filters.categorie !== 'all' && !(recordParts(r)[filters.categorie] > 0)) return false;
       if (filters.sub !== 'all' && r.sousCategorie !== filters.sub) return false;
       if (filters.type !== 'all' && r.type !== filters.type) return false;
       if (filters.search) {
@@ -149,8 +174,8 @@
   function renderDashboard() {
     const ca = filteredCA();
     const total = sumBy(ca, r => r.montantHT || 0);
-    const go = sumBy(ca, goAmount);
-    const reno = total - go;
+    const go = sumCategory(ca, CAT_GO);
+    const reno = sumCategory(ca, CAT_RENO);
     const count = ca.length;
 
     $('#kpi-total').textContent = U.money(total);
@@ -164,8 +189,7 @@
       const prevList = records.filter(r => {
         if (r.date.slice(0, 4) !== prev.year) return false;
         if (prev.month !== 'all' && +r.date.slice(5, 7) !== +prev.month) return false;
-        if (prev.categorie === 'go' && !(goAmount(r) > 0)) return false;
-        if (prev.categorie === 'reno' && !(renoAmount(r) > 0)) return false;
+        if (prev.categorie !== 'all' && !(recordParts(r)[prev.categorie] > 0)) return false;
         if (prev.type !== 'all' && r.type !== prev.type) return false;
         return countsForCA(r);
       });
@@ -200,13 +224,13 @@
     const goSeries = { label: 'Gros-Œuvre', color: '#f59e0b', values: [] };
     if (filters.year === 'all') {
       const years = Array.from(new Set(ca.map(r => r.date.slice(0, 4)))).sort();
-      renoSeries.values = years.map(y => sumBy(ca.filter(r => r.date.slice(0, 4) === y), renoAmount));
-      goSeries.values = years.map(y => sumBy(ca.filter(r => r.date.slice(0, 4) === y), goAmount));
+      renoSeries.values = years.map(y => sumCategory(ca.filter(r => r.date.slice(0, 4) === y), CAT_RENO));
+      goSeries.values = years.map(y => sumCategory(ca.filter(r => r.date.slice(0, 4) === y), CAT_GO));
       C.bar(canvas, years, [renoSeries, goSeries], { legend: true, emptyMsg: 'Aucun chiffre d\'affaires sur la période' });
       $('#chart-monthly-title').textContent = 'Chiffre d\'affaires par année';
     } else {
-      renoSeries.values = monthSeries(ca, filters.year, renoAmount);
-      goSeries.values = monthSeries(ca, filters.year, goAmount);
+      renoSeries.values = monthSeries(ca, filters.year, r => recordParts(r)[CAT_RENO] || 0);
+      goSeries.values = monthSeries(ca, filters.year, r => recordParts(r)[CAT_GO] || 0);
       C.bar(canvas, U.MONTHS_SHORT, [renoSeries, goSeries],
         { legend: true, emptyMsg: 'Aucun chiffre d\'affaires en ' + filters.year });
       $('#chart-monthly-title').textContent = 'Chiffre d\'affaires par mois — ' + filters.year;
@@ -223,8 +247,8 @@
   function renderCategoriesChart(ca) {
     const byCat = {};
     ca.forEach(r => {
-      const key = r.categorie || 'Non catégorisé';
-      byCat[key] = (byCat[key] || 0) + (r.montantHT || 0);
+      const parts = recordParts(r);
+      for (const k in parts) byCat[k] = (byCat[k] || 0) + parts[k];
     });
     const items = Object.entries(byCat).filter(e => e[1] > 0)
       .sort((a, b) => b[1] - a[1]).slice(0, 8)
@@ -246,8 +270,8 @@
 
   function renderYearsChart(ca) {
     const years = Array.from(new Set(ca.map(r => r.date.slice(0, 4)))).sort();
-    const reno = { label: 'Rénovation', color: '#10b981', values: years.map(y => sumBy(ca.filter(r => r.date.slice(0, 4) === y), renoAmount)) };
-    const go = { label: 'Gros-Œuvre', color: '#f59e0b', values: years.map(y => sumBy(ca.filter(r => r.date.slice(0, 4) === y), goAmount)) };
+    const reno = { label: 'Rénovation', color: '#10b981', values: years.map(y => sumCategory(ca.filter(r => r.date.slice(0, 4) === y), CAT_RENO)) };
+    const go = { label: 'Gros-Œuvre', color: '#f59e0b', values: years.map(y => sumCategory(ca.filter(r => r.date.slice(0, 4) === y), CAT_GO)) };
     C.bar($('#chart-years'), years, [reno, go], { legend: true, emptyMsg: 'Aucune donnée' });
   }
 
@@ -335,7 +359,7 @@
     $('#table-count').textContent = list.length + ' ligne' + (list.length > 1 ? 's' : '');
     const body = $('#data-tbody');
     if (!list.length) {
-      body.innerHTML = '<tr><td colspan="12" class="empty-cell">Aucune ligne. Importez des PDF de factures ou ajoutez une saisie manuelle.</td></tr>';
+      body.innerHTML = '<tr><td colspan="11" class="empty-cell">Aucune ligne. Importez des PDF de factures ou ajoutez une saisie manuelle.</td></tr>';
       return;
     }
     body.innerHTML = list.map(r => `
@@ -348,7 +372,6 @@
         <td>${esc(r.sousCategorie)}</td>
         <td class="num">${U.money(r.montantHT || 0)}</td>
         <td class="num">${r.montantGO ? U.money(r.montantGO) : '—'}</td>
-        <td class="num">${U.money(renoAmount(r))}</td>
         <td class="num">${r.tauxTVA != null ? U.pct(r.tauxTVA) : '—'}</td>
         <td>${statutLabel(r)}</td>
         <td class="row-actions">
@@ -388,10 +411,10 @@
       type: typeSelect().value,
       numero: formField('numero').value.trim(),
       client: formField('client').value.trim(),
-      categorie: formField('categorie').value,
+      categorie: formField('categorie').value || CAT_RENO,
       sousCategorie: formField('sousCategorie').value,
       montantHT: ht,
-      montantGO: U.parseNumber(formField('montantGO').value) || 0,
+      montantGO: formField('categorie').value === CAT_RENO ? (U.parseNumber(formField('montantGO').value) || 0) : 0,
       tauxTVA: U.parseNumber(formField('tva').value),
       statut: typeSelect().value === 'devis' ? formField('statut').value : '',
       description: formField('description').value.trim()
@@ -430,9 +453,10 @@
     typeSelect().value = r.type;
     formField('numero').value = r.numero || '';
     formField('client').value = r.client || '';
-    formField('categorie').value = r.categorie || '';
+    formField('categorie').value = r.categorie || CAT_RENO;
     formField('sousCategorie').innerHTML = subOptions(r.categorie, r.sousCategorie);
     formField('sousCategorie').value = r.sousCategorie || '';
+    updateGoVisibility();
     formField('montant').value = r.montantHT != null ? r.montantHT : '';
     formField('montantGO').value = r.montantGO || '';
     formField('tva').value = r.tauxTVA != null ? r.tauxTVA : '';
@@ -453,11 +477,17 @@
   function populateFormCategoryOptions() {
     const catSel = formField('categorie'), subSel = formField('sousCategorie');
     if (!catSel || !subSel) return;
-    const curCat = catSel.value, curSub = subSel.value;
+    const curCat = catSel.value || CAT_RENO, curSub = subSel.value;
     catSel.innerHTML = catOptions(curCat);
-    if (!Array.from(catSel.options).some(o => o.value === curCat)) catSel.value = '';
+    if (!Array.from(catSel.options).some(o => o.value === curCat)) catSel.value = CAT_RENO;
     subSel.innerHTML = subOptions(catSel.value, curSub);
     if (!Array.from(subSel.options).some(o => o.value === curSub)) subSel.value = '';
+    updateGoVisibility();
+  }
+
+  function updateGoVisibility() {
+    const goField = $('#go-field');
+    if (goField) goField.classList.toggle('hidden', formField('categorie').value !== CAT_RENO);
   }
 
   function deleteRecord(id) {
@@ -530,6 +560,8 @@
           date: fields.date || '',
           montantHT: fields.montantHT != null ? fields.montantHT : '',
           montantGO: '',
+          categorie: CAT_RENO,
+          sousCategorie: '',
           include: true,
           noText: !text || text.replace(/\s/g, '').length < 10
         });
@@ -537,6 +569,7 @@
         console.error(err);
         pdfCandidates.push({
           fileName: file.name, client: '', date: '', montantHT: '', montantGO: '',
+          categorie: CAT_RENO, sousCategorie: '',
           include: true, noText: true
         });
       }
@@ -564,12 +597,12 @@
             <input type="date" data-idx="${i}" data-field="date" value="${c.date || ''}"></div>
           <div class="field"><label>Montant HT *</label>
             <input type="text" inputmode="decimal" data-idx="${i}" data-field="montantHT" value="${c.montantHT}" placeholder="0,00"></div>
-          <div class="field"><label>Dont Gros-Œuvre (€)</label>
+          <div class="field ${c.categorie !== CAT_RENO ? 'hidden' : ''}" data-go-for="${i}"><label>Dont Gros-Œuvre (€)</label>
             <input type="text" inputmode="decimal" data-idx="${i}" data-field="montantGO" value="${c.montantGO}" placeholder="0,00"></div>
           <div class="field"><label>Catégorie</label>
-            <select data-idx="${i}" data-field="categorie">${catOptions('')}</select></div>
+            <select data-idx="${i}" data-field="categorie">${catOptions(c.categorie)}</select></div>
           <div class="field"><label>Sous-catégorie</label>
-            <select data-idx="${i}" data-field="sousCategorie">${subOptions('', '')}</select></div>
+            <select data-idx="${i}" data-field="sousCategorie">${subOptions(c.categorie, c.sousCategorie)}</select></div>
         </div>
       </div>`).join('');
   }
@@ -587,10 +620,10 @@
         type: 'facture',
         numero: '',
         client: (c.client || '').trim(),
-        categorie: (c.categorie || '').trim(),
+        categorie: (c.categorie || '').trim() || CAT_RENO,
         sousCategorie: (c.sousCategorie || '').trim(),
         montantHT: ht,
-        montantGO: U.parseNumber(c.montantGO) || 0,
+        montantGO: (c.categorie || CAT_RENO) === CAT_RENO ? (U.parseNumber(c.montantGO) || 0) : 0,
         tauxTVA: settings.defaultTVA,
         statut: '',
         description: 'Importé de : ' + c.fileName
@@ -766,7 +799,10 @@
   function confirmImport() {
     if (!pendingImport || !pendingImport.length) { closeModal('#modal-import'); toast('Aucune nouvelle ligne à importer.', true); return; }
     records = records.concat(pendingImport.map(r => Object.assign({ id: U.uid() }, r)));
-    pendingImport.forEach(r => ensureCategory(r.categorie, r.sousCategorie));
+    pendingImport.forEach(r => {
+      r.categorie = r.categorie || CAT_RENO;
+      ensureCategory(r.categorie, r.sousCategorie);
+    });
     save();
     closeModal('#modal-import');
     toast(pendingImport.length + ' ligne' + (pendingImport.length > 1 ? 's' : '') + ' importée' + (pendingImport.length > 1 ? 's' : '') + '.');
@@ -788,14 +824,13 @@
   }
 
   function exportCSV() {
-    const head = ['Date', 'Type', 'Numéro', 'Client', 'Catégorie', 'Sous-catégorie', 'Montant HT', 'Dont Gros-Œuvre', 'CA Rénovation', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'];
+    const head = ['Date', 'Type', 'Numéro', 'Client', 'Catégorie', 'Sous-catégorie', 'Montant HT', 'Dont Gros-Œuvre', 'TVA (%)', 'Montant TTC', 'Statut', 'Description'];
     const lines = [head.join(';')];
     for (const r of filtered()) {
       lines.push([
         r.date, r.type, r.numero, r.client, r.categorie, r.sousCategorie,
         (r.montantHT != null ? r.montantHT.toFixed(2) : ''),
         (r.montantGO || 0).toFixed(2),
-        renoAmount(r).toFixed(2),
         (r.tauxTVA != null ? r.tauxTVA : ''),
         ttc(r).toFixed(2), r.statut, r.description
       ].map(v => {
@@ -900,7 +935,7 @@
       <div class="cat-item">
         <div class="cat-head">
           <strong>${esc(c.nom)}</strong>
-          <button class="icon-btn del" data-del-cat="${i}" title="Supprimer la catégorie">🗑️</button>
+          ${(c.nom === CAT_RENO || c.nom === CAT_GO) ? '' : `<button class="icon-btn del" data-del-cat="${i}" title="Supprimer la catégorie">🗑️</button>`}
         </div>
         <div class="cat-subs">
           ${c.sousCategories.map((s, j) => `<span class="sub-chip">${esc(s)}<button data-del-sub="${i}:${j}" title="Retirer la sous-catégorie">✕</button></span>`).join('')}
@@ -945,16 +980,16 @@
     ySel.innerHTML = '<option value="all">Toutes</option>' +
       years.map(y => `<option value="${y}" ${y === filters.year ? 'selected' : ''}>${y}</option>`).join('');
     if (filters.year !== 'all' && !years.includes(filters.year)) { filters.year = 'all'; ySel.value = 'all'; }
-    $('#f-categorie').value = filters.categorie;
     $('#f-type').value = filters.type;
     $('#f-month').value = filters.month;
 
-    const catSel = $('#f-cat');
+    const catSel = $('#f-categorie');
     catSel.innerHTML = '<option value="all">Toutes</option>' +
-      settings.categories.map(c => `<option value="${esc(c.nom)}" ${c.nom === filters.cat ? 'selected' : ''}>${esc(c.nom)}</option>`).join('');
-    if (filters.cat !== 'all' && !settings.categories.some(c => c.nom === filters.cat)) { filters.cat = 'all'; catSel.value = 'all'; }
+      settings.categories.map(c => `<option value="${esc(c.nom)}" ${c.nom === filters.categorie ? 'selected' : ''}>${esc(c.nom)}</option>`).join('');
+    if (filters.categorie !== 'all' && !settings.categories.some(c => c.nom === filters.categorie)) filters.categorie = 'all';
+    catSel.value = filters.categorie;
     const subSel = $('#f-sub');
-    subSel.innerHTML = '<option value="all">Toutes</option>' + subFilterOptions(filters.cat === 'all' ? null : filters.cat, filters.sub);
+    subSel.innerHTML = '<option value="all">Toutes</option>' + subFilterOptions(filters.categorie === 'all' ? null : filters.categorie, filters.sub);
     if (filters.sub !== 'all' && !Array.from(subSel.options).some(o => o.value === filters.sub)) { filters.sub = 'all'; subSel.value = 'all'; }
   }
 
@@ -994,9 +1029,8 @@
 
     $('#f-year').addEventListener('change', e => { filters.year = e.target.value; renderDashboard(); renderTable(); });
     $('#f-month').addEventListener('change', e => { filters.month = e.target.value; renderDashboard(); renderTable(); });
-    $('#f-categorie').addEventListener('change', e => { filters.categorie = e.target.value; renderDashboard(); renderTable(); });
-    $('#f-cat').addEventListener('change', e => {
-      filters.cat = e.target.value;
+    $('#f-categorie').addEventListener('change', e => {
+      filters.categorie = e.target.value;
       filters.sub = 'all';
       refreshFilters();
       renderDashboard();
@@ -1066,6 +1100,7 @@
     typeSelect().addEventListener('change', updateStatutVisibility);
     formField('categorie').addEventListener('change', e => {
       formField('sousCategorie').innerHTML = subOptions(e.target.value, '');
+      updateGoVisibility();
     });
     $('#btn-cancel-edit').addEventListener('click', resetForm);
 
@@ -1109,6 +1144,8 @@
           subSel.innerHTML = subOptions(c.categorie, cur);
           if (!Array.from(subSel.options).some(o => o.value === cur)) subSel.value = '';
         }
+        const goWrap = $('#pdf-list [data-go-for="' + idx + '"]');
+        if (goWrap) goWrap.classList.toggle('hidden', c.categorie !== CAT_RENO);
       }
     };
     $('#pdf-list').addEventListener('input', onPdfField);

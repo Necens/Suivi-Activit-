@@ -63,16 +63,8 @@
           </select>
         </div>
         <div class="filter">
-          <label>Rénovation / G.O.</label>
-          <select id="f-categorie">
-            <option value="all">Toutes</option>
-            <option value="reno">Rénovation</option>
-            <option value="go">Gros-Œuvre</option>
-          </select>
-        </div>
-        <div class="filter">
           <label>Catégorie</label>
-          <select id="f-cat"><option value="all">Toutes</option></select>
+          <select id="f-categorie"><option value="all">Toutes</option></select>
         </div>
         <div class="filter">
           <label>Sous-catégorie</label>
@@ -187,8 +179,9 @@
           <button class="btn primary" id="btn-add-cat">＋ Ajouter la catégorie</button>
         </div>
         <div id="cat-list" class="cat-list"></div>
-        <p class="hint">Les catégories alimentent les filtres, le formulaire, l'import PDF et l'import CSV.
-          Supprimer une catégorie ne modifie pas les lignes déjà enregistrées.</p>
+        <p class="hint">Ces catégories composent le menu déroulant « Catégorie » — Rénovation et Gros-Œuvre
+          sont fournies et ne peuvent pas être supprimées. Créez des sous-catégories dans chaque catégorie ;
+          elles alimentent les filtres, le formulaire, l'import PDF et l'import CSV.</p>
       </div>
 
       <div class="card">
@@ -215,7 +208,7 @@
           </div>
           <div class="field">
             <label>Catégorie</label>
-            <select name="categorie"><option value="">—</option></select>
+            <select name="categorie"><option value="Rénovation">Rénovation</option></select>
           </div>
           <div class="field">
             <label>Sous-catégorie</label>
@@ -225,7 +218,7 @@
             <label>Montant HT *</label>
             <input type="text" name="montant" inputmode="decimal" placeholder="1500,00" required>
           </div>
-          <div class="field">
+          <div class="field" id="go-field">
             <label>Dont Gros-Œuvre (€)</label>
             <input type="text" name="montantGO" inputmode="decimal" placeholder="0,00">
           </div>
@@ -271,7 +264,6 @@
                 <th data-sort="sousCategorie">Sous-cat.</th>
                 <th data-sort="montantHT" class="num">Montant HT</th>
                 <th data-sort="montantGO" class="num">Dont G.O.</th>
-                <th class="num">CA Rénovation</th>
                 <th class="num">TVA</th>
                 <th>Statut</th>
                 <th></th>
