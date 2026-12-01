@@ -17,7 +17,7 @@
           <span>Inclure les devis acceptés</span>
         </label>
         <button id="btn-import" class="btn primary">📥 Importer CSV / Excel</button>
-        <input type="file" id="file-input" accept=".csv,.txt,.xlsx,.xlsm" hidden>
+        <input type="file" id="file-input" accept=".csv,.txt,.xlsx,.xlsm,.xls" hidden>
       </div>
     </div>
     <nav class="tabs">
@@ -32,7 +32,7 @@
     <!-- État vide -->
     <section id="empty-state" class="card empty-state hidden">
       <h2>Bienvenue !</h2>
-      <p>Importez vos devis et factures au format <strong>CSV</strong> ou <strong>Excel (.xlsx)</strong>
+      <p>Importez vos devis et factures au format <strong>CSV</strong> ou <strong>Excel (.xlsx, .xls)</strong>
         pour générer automatiquement votre base de chiffre d'affaires :
         filtres par année, mois et activité, graphiques et comparatifs.</p>
       <div class="empty-actions">
@@ -293,6 +293,7 @@
 
   <script src="js/utils.js"></script>
   <script src="js/xlsx.js"></script>
+  <script src="js/xls.js"></script>
   <script src="js/charts.js"></script>
   <script src="js/import.js"></script>
   <script src="js/app.js"></script>

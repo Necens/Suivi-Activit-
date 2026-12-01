@@ -400,14 +400,26 @@
       const name = file.name.toLowerCase();
       if (name.endsWith('.xlsx') || name.endsWith('.xlsm')) {
         sheets = await X.parseXlsx(await file.arrayBuffer());
+      } else if (name.endsWith('.xls')) {
+        const buf = await file.arrayBuffer();
+        const sig = new Uint8Array(buf, 0, Math.min(4, buf.byteLength));
+        if (sig[0] === 0xD0 && sig[1] === 0xCF) {
+          sheets = window.XlsReader.parseXls(buf);
+        } else if (sig[0] === 0x50 && sig[1] === 0x4B) {
+          sheets = await X.parseXlsx(buf);
+        } else {
+          const text = await file.text();
+          if (text.trimStart().startsWith('<')) {
+            sheets = window.XlsReader.parseHtmlTable(text);
+          } else {
+            sheets = [{ name: file.name, rows: U.parseCSV(text) }];
+          }
+        }
       } else if (name.endsWith('.csv') || name.endsWith('.txt')) {
         const text = await file.text();
         sheets = [{ name: file.name, rows: U.parseCSV(text) }];
-      } else if (name.endsWith('.xls')) {
-        toast('Format .xls ancien non pris en charge : enregistrez le fichier au format .xlsx ou .csv.', true);
-        return;
       } else {
-        toast('Format de fichier non reconnu. Utilisez .csv, .xlsx ou .xlsm.', true);
+        toast('Format de fichier non reconnu. Utilisez .csv, .xlsx, .xlsm ou .xls.', true);
         return;
       }
       openImportModal(file.name, sheets);

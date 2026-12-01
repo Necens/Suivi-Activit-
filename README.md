@@ -20,7 +20,8 @@ Navigateurs recommandés : Chrome, Edge ou Firefox récents.
 
 ## 📥 Import des devis et factures
 
-Formats acceptés : **.csv**, **.xlsx**, **.xlsm** (fichiers Excel modernes).
+Formats acceptés : **.csv**, **.xlsx**, **.xlsm**, **.xls** (Excel 97-2003, y compris les fichiers
+`.xls` qui sont en réalité des tables HTML ou CSV, fréquents dans les exports de logiciels de gestion).
 
 L'application reconnaît automatiquement les colonnes (en français ou anglais) :
 `Date`, `Type` (Facture/Devis), `Numéro`, `Client`, `Activité`, `Montant HT`, `TVA (%)`, `Montant TTC`, `Statut`, `Description`.
@@ -56,6 +57,7 @@ index.html          Page unique de l'application
 css/styles.css      Styles
 js/utils.js         Dates, montants, lecture CSV
 js/xlsx.js          Lecture des fichiers Excel .xlsx (sans dépendance)
+js/xls.js           Lecture des fichiers Excel 97-2003 .xls (sans dépendance)
 js/import.js        Détection automatique des colonnes
 js/charts.js        Graphiques (canvas, sans dépendance)
 js/app.js           Logique de l'application

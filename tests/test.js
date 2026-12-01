@@ -64,6 +64,7 @@ global.DOMParser = class { parseFromString(str) { return parseXML(str); } };
 const U = require('../js/utils.js');
 const I = require('../js/import.js');
 const X = require('../js/xlsx.js');
+const XL = require('../js/xls.js');
 
 let failures = 0;
 function eq(actual, expected, label) {
@@ -139,6 +140,35 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     eq(res.records[0].statut, 'accepte', 'xlsx: statut accepté');
     eq(res.records[2].type, 'devis', 'xlsx: type devis');
     eq(res.records[2].montantHT, 1200, 'xlsx: montant');
+
+    console.log('--- lecture .xls (BIFF8) ---');
+    const xlsSheets = XL.parseXls(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xls')));
+    eq(xlsSheets.length, 1, 'xls: 1 feuille');
+    eq(xlsSheets[0].name, 'Ventes', 'xls: nom de feuille');
+    eq(xlsSheets[0].rows.length, 7, 'xls: 7 lignes');
+    eq(xlsSheets[0].rows[2][0], '2025-01-15', 'xls: date série → ISO');
+    eq(xlsSheets[0].rows[2][1], 'Facture', 'xls: LABELSST');
+    eq(xlsSheets[0].rows[2][4], 'Maçonnerie', 'xls: accents dans le SST');
+    eq(xlsSheets[0].rows[3][5], 890.5, 'xls: MULRK décimal');
+    eq(xlsSheets[0].rows[4][5], 1200, 'xls: RK centimes');
+    eq(xlsSheets[0].rows[5][0], 42.5, 'xls: formule numérique');
+    eq(xlsSheets[0].rows[6][0], 'Total OK', 'xls: formule chaîne');
+
+    const xlsMap = I.mapHeaders(xlsSheets[0].rows[1]);
+    const xlsRecs = I.rowsToRecords(xlsSheets[0].rows, xlsMap, 1, { defaultTVA: 20 });
+    eq(xlsRecs.errors.length, 2, 'xls: seules les 2 lignes de formules sans montant sont ignorées');
+    eq(xlsRecs.records.length, 3, 'xls: 3 enregistrements');
+    eq(xlsRecs.records[0].montantHT, 4500, 'xls: montant RK entier');
+    eq(xlsRecs.records[2].type, 'devis', 'xls: type devis');
+    eq(xlsRecs.records[2].statut, 'accepte', 'xls: statut accepté');
+
+    console.log('--- faux .xls (table HTML) ---');
+    const htmlFake = '<html><body><table><tr><td>Date</td><td>Montant HT</td></tr>' +
+      '<tr><td>15/01/2025</td><td>1&nbsp;500,50</td></tr></table></body></html>';
+    const htmlSheets = XL.parseHtmlTable(htmlFake);
+    eq(htmlSheets[0].rows.length, 2, 'html: 2 lignes');
+    eq(htmlSheets[0].rows[1][1], '1 500,50', 'html: entité &nbsp; → espace');
+    eq(U.parseNumber(htmlSheets[0].rows[1][1]), 1500.5, 'html: montant avec &nbsp;');
 
     console.log(failures === 0 ? '\n✅ Tous les tests passent' : `\n❌ ${failures} échec(s)`);
     process.exit(failures === 0 ? 0 : 1);
