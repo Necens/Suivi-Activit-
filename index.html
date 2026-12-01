@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suivi du Chiffre d'Affaires</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">📊 Suivi du Chiffre d'Affaires</div>
+      <div class="topbar-actions">
+        <label class="switch" title="Inclure les devis acceptés dans le chiffre d'affaires">
+          <input type="checkbox" id="opt-include-devis" checked>
+          <span>Inclure les devis acceptés</span>
+        </label>
+        <button id="btn-import" class="btn primary">📥 Importer CSV / Excel</button>
+        <input type="file" id="file-input" accept=".csv,.txt,.xlsx,.xlsm" hidden>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="dashboard">Tableau de bord</button>
+      <button class="tab-btn" data-tab="compare">Comparatif</button>
+      <button class="tab-btn" data-tab="data">Données &amp; import</button>
+    </nav>
+  </header>
+
+  <main class="container">
+
+    <!-- État vide -->
+    <section id="empty-state" class="card empty-state hidden">
+      <h2>Bienvenue !</h2>
+      <p>Importez vos devis et factures au format <strong>CSV</strong> ou <strong>Excel (.xlsx)</strong>
+        pour générer automatiquement votre base de chiffre d'affaires :
+        filtres par année, mois et activité, graphiques et comparatifs.</p>
+      <div class="empty-actions">
+        <button id="empty-import" class="btn primary">📥 Importer mes fichiers</button>
+        <button id="empty-sample" class="btn">✨ Voir avec des données d'exemple</button>
+      </div>
+      <p class="hint">Pas encore de fichier ? <a href="#" id="btn-template-empty">Téléchargez le modèle CSV</a> pour préparer vos données.</p>
+    </section>
+
+    <!-- Tableau de bord -->
+    <section id="view-dashboard" class="view active">
+      <div class="filters card">
+        <div class="filter">
+          <label>Année</label>
+          <select id="f-year"><option value="all">Toutes</option></select>
+        </div>
+        <div class="filter">
+          <label>Mois</label>
+          <select id="f-month">
+            <option value="all">Tous</option>
+            <option value="1">Janvier</option><option value="2">Février</option>
+            <option value="3">Mars</option><option value="4">Avril</option>
+            <option value="5">Mai</option><option value="6">Juin</option>
+            <option value="7">Juillet</option><option value="8">Août</option>
+            <option value="9">Septembre</option><option value="10">Octobre</option>
+            <option value="11">Novembre</option><option value="12">Décembre</option>
+          </select>
+        </div>
+        <div class="filter">
+          <label>Activité</label>
+          <select id="f-activite"><option value="all">Toutes</option></select>
+        </div>
+        <div class="filter">
+          <label>Type</label>
+          <select id="f-type">
+            <option value="all">Tous</option>
+            <option value="facture">Factures</option>
+            <option value="devis">Devis</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi card">
+          <div class="kpi-label">Chiffre d'affaires HT</div>
+          <div class="kpi-value" id="kpi-total">0 €</div>
+          <div class="kpi-delta" id="kpi-delta" style="display:none"></div>
+        </div>
+        <div class="kpi card">
+          <div class="kpi-label">Chiffre d'affaires TTC</div>
+          <div class="kpi-value" id="kpi-ttc">0 €</div>
+        </div>
+        <div class="kpi card">
+          <div class="kpi-label">Documents comptés</div>
+          <div class="kpi-value" id="kpi-count">0</div>
+        </div>
+        <div class="kpi card">
+          <div class="kpi-label">Panier moyen HT</div>
+          <div class="kpi-value" id="kpi-avg">0 €</div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="card chart-card">
+          <h3 id="chart-monthly-title">Chiffre d'affaires par mois</h3>
+          <canvas id="chart-monthly"></canvas>
+        </div>
+        <div class="card chart-card">
+          <h3>Répartition par activité</h3>
+          <canvas id="chart-activity"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-grid two">
+        <div class="card chart-card">
+          <h3>Top 5 clients (CA HT)</h3>
+          <canvas id="chart-clients"></canvas>
+        </div>
+        <div class="card chart-card">
+          <h3>Évolution annuelle</h3>
+          <canvas id="chart-years"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Comparatif -->
+    <section id="view-compare" class="view">
+      <div class="card compare-controls">
+        <div class="filter">
+          <label>Année A</label>
+          <select id="cmp-a"></select>
+        </div>
+        <div class="compare-vs">vs</div>
+        <div class="filter">
+          <label>Année B</label>
+          <select id="cmp-b"></select>
+        </div>
+        <span class="hint">Le comparatif utilise les filtres d'activité, mois et type du tableau de bord.</span>
+      </div>
+      <div id="compare-empty" class="card empty-state hidden">
+        <p>Aucune donnée à comparer. Importez d'abord vos factures ou devis.</p>
+      </div>
+      <div id="compare-content">
+        <div class="card chart-card">
+          <h3>Comparatif mensuel</h3>
+          <canvas id="chart-compare"></canvas>
+        </div>
+        <div class="card table-card">
+          <table class="data-table compare-table">
+            <thead>
+              <tr><th>Mois</th><th id="compare-head-a" class="num">Année A</th>
+                  <th id="compare-head-b" class="num">Année B</th>
+                  <th class="num">Écart</th><th class="num">Écart %</th></tr>
+            </thead>
+            <tbody id="compare-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Données -->
+    <section id="view-data" class="view">
+      <div class="card">
+        <div class="data-toolbar">
+          <h3>Import / Export</h3>
+          <div class="toolbar-actions">
+            <button id="btn-template" class="btn">📄 Télécharger le modèle CSV</button>
+            <button id="btn-import2" class="btn">📥 Importer</button>
+            <button id="btn-export-csv" class="btn">⬇️ Export CSV</button>
+            <button id="btn-export-json" class="btn">💾 Sauvegarde (JSON)</button>
+            <label class="btn">♻️ Restaurer<input type="file" id="restore-input" accept=".json" hidden></label>
+            <button id="btn-clear" class="btn danger">🗑️ Tout effacer</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 id="form-title">Ajout manuel</h3>
+        <form id="manual-form" class="form-grid" autocomplete="off">
+          <div class="field">
+            <label>Date *</label>
+            <input type="date" name="date" required>
+          </div>
+          <div class="field">
+            <label>Type</label>
+            <select name="type">
+              <option value="facture">Facture</option>
+              <option value="devis">Devis</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>N° pièce</label>
+            <input type="text" name="numero" placeholder="FA-2025-001">
+          </div>
+          <div class="field">
+            <label>Client</label>
+            <input type="text" name="client" placeholder="Nom du client">
+          </div>
+          <div class="field">
+            <label>Activité</label>
+            <input type="text" name="activite" list="dl-activite" placeholder="Maçonnerie, Peinture…">
+            <datalist id="dl-activite"></datalist>
+          </div>
+          <div class="field">
+            <label>Montant HT *</label>
+            <input type="text" name="montant" inputmode="decimal" placeholder="1500,00" required>
+          </div>
+          <div class="field">
+            <label>TVA (%)</label>
+            <input type="text" name="tva" inputmode="decimal" value="20">
+          </div>
+          <div class="field hidden" id="statut-field">
+            <label>Statut du devis</label>
+            <select name="statut">
+              <option value="attente">En attente</option>
+              <option value="accepte">Accepté</option>
+              <option value="refuse">Refusé</option>
+            </select>
+          </div>
+          <div class="field wide">
+            <label>Description</label>
+            <input type="text" name="description" placeholder="Détail des travaux (facultatif)">
+          </div>
+          <div class="field wide form-actions">
+            <button type="submit" class="btn primary" id="btn-save-manual">Ajouter</button>
+            <button type="button" class="btn hidden" id="btn-cancel-edit">Annuler la modification</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-head">
+          <h3>Lignes enregistrées</h3>
+          <input type="search" id="f-search" placeholder="🔍 Rechercher (client, n°, activité…)">
+          <span id="table-count" class="hint"></span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="data-table">
+            <thead>
+              <tr>
+                <th data-sort="date">Date</th>
+                <th data-sort="type">Type</th>
+                <th>N°</th>
+                <th>Client</th>
+                <th>Activité</th>
+                <th data-sort="montantHT" class="num">Montant HT</th>
+                <th class="num">TVA</th>
+                <th data-sort="ttc" class="num">Montant TTC</th>
+                <th>Statut</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="data-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modale d'import -->
+  <div class="modal hidden" id="modal-import">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Importer « <span id="import-file-name"></span> »</h3>
+        <button class="icon-btn modal-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Colonnes reconnues :</strong></p>
+        <p id="import-mapping" class="mapping"></p>
+        <p id="import-stats" class="hint"></p>
+        <p id="import-errors" class="error-text"></p>
+        <div id="import-preview" class="preview"></div>
+        <label class="switch">
+          <input type="checkbox" id="import-skip-duplicates" checked>
+          <span>Ignorer les doublons déjà présents</span>
+        </label>
+        <label class="switch">
+          <span>Type par défaut si colonne « Type » absente :</span>
+          <select id="import-default-type">
+            <option value="facture">Facture</option>
+            <option value="devis">Devis</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" id="import-cancel">Annuler</button>
+        <button class="btn primary" id="import-confirm">Importer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="chart-tooltip" class="chart-tooltip"></div>
+  <div id="toast" class="toast"></div>
+
+  <footer class="footer">
+    <span>Données stockées localement dans votre navigateur — pensez à télécharger une sauvegarde régulièrement.</span>
+  </footer>
+
+  <script src="js/utils.js"></script>
+  <script src="js/xlsx.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/import.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
