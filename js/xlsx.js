@@ -75,7 +75,7 @@
     if (!f) return out;
     const root = new DOMParser().parseFromString(td.decode(f), 'application/xml');
     const customDateIds = new Set();
-    root.getElementsByTagName('numFmt').forEach(n => {
+    Array.from(root.getElementsByTagName('numFmt')).forEach(n => {
       const code = (n.getAttribute('formatCode') || '').toLowerCase()
         .replace(/"[^"]*"|\[[^\]]*\]|\\./g, '');
       if (/[ymdhs]/.test(code) && !/[#0]/.test(code)) {
@@ -113,7 +113,7 @@
     const relMap = {};
     if (rels) {
       const rdoc = new DOMParser().parseFromString(td.decode(rels), 'application/xml');
-      rdoc.getElementsByTagName('Relationship').forEach(r => {
+      Array.from(rdoc.getElementsByTagName('Relationship')).forEach(r => {
         relMap[r.getAttribute('Id')] = (r.getAttribute('Target') || '').replace(/^\//, '');
       });
     }

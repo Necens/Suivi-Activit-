@@ -14,9 +14,12 @@
   let compare = { a: null, b: null };
   let editingId = null;
   let pendingImport = null;
+  let currentImport = null;
 
   const $ = sel => document.querySelector(sel);
   const $$ = sel => Array.from(document.querySelectorAll(sel));
+  const typeSelect = () => $('#manual-form select[name="type"]');
+  const formField = name => $('#manual-form [name="' + name + '"]');
 
   /* ---------- Persistance ---------- */
 
@@ -32,7 +35,11 @@
   }
 
   function save() {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ version: 1, records, settings }));
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({ version: 1, records, settings }));
+    } catch (e) {
+      console.error('Sauvegarde locale impossible', e);
+    }
   }
 
   /* ---------- Calculs ---------- */
@@ -309,20 +316,20 @@
   function submitManual(e) {
     e.preventDefault();
     const f = $('#manual-form');
-    const date = U.parseDate(f.date.value);
-    const ht = U.parseNumber(f.montant.value);
+    const date = U.parseDate(formField('date').value);
+    const ht = U.parseNumber(formField('montant').value);
     if (!date || ht == null) { toast('Date et montant HT sont obligatoires.', true); return; }
     const rec = {
       id: editingId || U.uid(),
       date,
-      type: f.type.value,
-      numero: f.numero.value.trim(),
-      client: f.client.value.trim(),
-      activite: f.activite.value.trim(),
+      type: typeSelect().value,
+      numero: formField('numero').value.trim(),
+      client: formField('client').value.trim(),
+      activite: formField('activite').value.trim(),
       montantHT: ht,
-      tauxTVA: U.parseNumber(f.tva.value),
-      statut: f.type.value === 'devis' ? f.statut.value : '',
-      description: f.description.value.trim()
+      tauxTVA: U.parseNumber(formField('tva').value),
+      statut: typeSelect().value === 'devis' ? formField('statut').value : '',
+      description: formField('description').value.trim()
     };
     if (editingId) {
       const idx = records.findIndex(r => r.id === editingId);
@@ -334,8 +341,8 @@
     }
     editingId = null;
     f.reset();
-    f.date.value = U.todayISO();
-    f.tva.value = settings.defaultTVA;
+    formField('date').value = U.todayISO();
+    formField('tva').value = settings.defaultTVA;
     updateStatutVisibility();
     save();
     refreshAll();
@@ -346,18 +353,18 @@
     if (!r) return;
     editingId = id;
     const f = $('#manual-form');
-    f.date.value = r.date;
-    f.type.value = r.type;
-    f.numero.value = r.numero || '';
-    f.client.value = r.client || '';
-    f.activite.value = r.activite || '';
-    f.montant.value = r.montantHT != null ? r.montantHT : '';
-    f.tva.value = r.tauxTVA != null ? r.tauxTVA : '';
-    f.statut.value = r.statut || 'attente';
-    f.description.value = r.description || '';
+    formField('date').value = r.date;
+    typeSelect().value = r.type;
+    formField('numero').value = r.numero || '';
+    formField('client').value = r.client || '';
+    formField('activite').value = r.activite || '';
+    formField('montant').value = r.montantHT != null ? r.montantHT : '';
+    formField('tva').value = r.tauxTVA != null ? r.tauxTVA : '';
+    formField('statut').value = r.statut || 'attente';
+    formField('description').value = r.description || '';
     updateStatutVisibility();
     switchTab('data');
-    f.date.focus();
+    formField('date').focus();
     $('#btn-save-manual').textContent = 'Mettre à jour';
     $('#btn-cancel-edit').classList.remove('hidden');
   }
@@ -366,15 +373,15 @@
     editingId = null;
     const f = $('#manual-form');
     f.reset();
-    f.date.value = U.todayISO();
-    f.tva.value = settings.defaultTVA;
+    formField('date').value = U.todayISO();
+    formField('tva').value = settings.defaultTVA;
     updateStatutVisibility();
     $('#btn-save-manual').textContent = 'Ajouter';
     $('#btn-cancel-edit').classList.add('hidden');
   }
 
   function updateStatutVisibility() {
-    const isDevis = $('#manual-form').type.value === 'devis';
+    const isDevis = typeSelect().value === 'devis';
     $('#statut-field').classList.toggle('hidden', !isDevis);
   }
 
@@ -429,6 +436,19 @@
     }
   }
 
+  const IMPORT_FIELDS = [
+    ['date', 'Date *'],
+    ['montantHT', 'Montant HT *'],
+    ['montantTTC', 'Montant TTC'],
+    ['tauxTVA', 'TVA (%)'],
+    ['type', 'Type (facture/devis)'],
+    ['numero', 'N° pièce'],
+    ['client', 'Client'],
+    ['activite', 'Activité'],
+    ['statut', 'Statut'],
+    ['description', 'Description']
+  ];
+
   function openImportModal(fileName, sheets) {
     let sheet = sheets[sheets.length - 1];
     if (sheets.length > 1) {
@@ -440,18 +460,81 @@
     }
 
     const header = I.findHeaderRow(sheet.rows);
-    const mapping = I.mapHeaders(sheet.rows[header.idx]);
-    if (header.score < 2 || !Object.values(mapping).some(f => f === 'montantHT' || f === 'montantTTC')) {
-      toast('Colonnes non reconnues. Vérifiez que le fichier contient des en-têtes (Date, Montant HT, Activité…). ' +
-        'Vous pouvez télécharger le modèle depuis l\'onglet Données.', true);
-      return;
-    }
+    const autoMapping = I.mapHeaders(sheet.rows[header.idx]);
+    currentImport = { fileName, rows: sheet.rows, headerIdx: header.idx, mapping: autoMapping };
+    $('#import-file-name').textContent = fileName;
+    buildMappingUI();
+    showModal('#modal-import');
+    refreshImportPreview();
+  }
 
+  function columnCount(rows) {
+    let max = 0;
+    for (let i = 0; i < Math.min(rows.length, 50); i++) {
+      max = Math.max(max, (rows[i] || []).length);
+    }
+    return max;
+  }
+
+  function buildMappingUI() {
+    const { rows, headerIdx, mapping } = currentImport;
+    const header = rows[headerIdx] || [];
+    const nCols = columnCount(rows);
+    const ui = $('#import-mapping-ui');
+    ui.innerHTML = '';
+    IMPORT_FIELDS.forEach(([field, label]) => {
+      const div = document.createElement('div');
+      div.className = 'map-field';
+      const lab = document.createElement('label');
+      lab.textContent = label;
+      const sel = document.createElement('select');
+      sel.id = 'map-' + field;
+      sel.innerHTML = '<option value="">—</option>' +
+        Array.from({ length: nCols }, (_, i) => {
+          const h = String(header[i] == null ? '' : header[i]).trim();
+          return '<option value="' + i + '">' + esc(h || 'Colonne ' + (i + 1)) + '</option>';
+        }).join('');
+      const mapped = Object.entries(mapping).find(([, f]) => f === field);
+      if (mapped) sel.value = mapped[0];
+      sel.addEventListener('change', () => {
+        applyMapping(field, sel.value);
+        refreshImportPreview();
+      });
+      div.appendChild(lab);
+      div.appendChild(sel);
+      ui.appendChild(div);
+    });
+  }
+
+  function applyMapping(field, idxStr) {
+    const mapping = currentImport.mapping;
+    for (const [k, f] of Object.entries(mapping)) {
+      if (f === field) delete mapping[k];
+    }
+    if (idxStr !== '') {
+      delete mapping[idxStr];
+      mapping[idxStr] = field;
+    }
+  }
+
+  function readMapping() {
+    const mapping = {};
+    IMPORT_FIELDS.forEach(([field]) => {
+      const sel = $('#map-' + field);
+      if (sel && sel.value !== '') mapping[sel.value] = field;
+    });
+    return mapping;
+  }
+
+  function refreshImportPreview() {
+    if (!currentImport) return;
+    const { rows, headerIdx } = currentImport;
+    const mapping = readMapping();
     const options = {
       defaultType: $('#import-default-type').value,
       defaultTVA: settings.defaultTVA
     };
-    const { records: parsed, errors } = I.rowsToRecords(sheet.rows, mapping, header.idx, options);
+    const { records: parsed, errors } = I.rowsToRecords(rows, mapping, headerIdx, options);
 
     const skipDup = $('#import-skip-duplicates').checked;
     const existing = new Set(records.map(dupKey));
@@ -464,22 +547,26 @@
         return true;
       });
     }
+    pendingImport = toAdd;
 
-    const mapDesc = Object.entries(mapping)
-      .map(([idx, f]) => `« ${(sheet.rows[header.idx][+idx] || '').toString().trim() || 'Colonne ' + (+idx + 1)} » → ${I.FIELD_LABELS[f]}`)
-      .join('<br>');
+    const hasDate = Object.values(mapping).includes('date');
+    const hasAmount = Object.values(mapping).some(f => f === 'montantHT' || f === 'montantTTC');
+    const warn = $('#import-warning');
+    if (!hasDate || !hasAmount) {
+      warn.textContent = !hasAmount
+        ? '⚠️ Assignez une colonne « Montant HT » (ou TTC) pour pouvoir importer.'
+        : '⚠️ Assignez une colonne « Date » pour pouvoir importer.';
+      $('#import-confirm').disabled = true;
+    } else {
+      warn.textContent = '';
+      $('#import-confirm').disabled = parsed.length === 0 && errors.length === 0;
+    }
 
-    $('#import-file-name').textContent = fileName;
-    $('#import-mapping').innerHTML = mapDesc;
     $('#import-stats').innerHTML =
-      `${parsed.length} ligne${parsed.length > 1 ? 's' : ''} lisible${parsed.length > 1 ? 's' : ''}` +
+      `${parsed.length} ligne${parsed.length > 1 ? 's' : ''} prête${parsed.length > 1 ? 's' : ''}` +
       (errors.length ? ` · ${errors.length} ignorée${errors.length > 1 ? 's' : ''} (date ou montant invalide)` : '') +
       (duplicates ? ` · ${duplicates} doublon${duplicates > 1 ? 's' : ''} ignoré${duplicates > 1 ? 's' : ''}` : '');
-    $('#import-errors').textContent = '';
     $('#import-preview').innerHTML = previewTable(parsed.slice(0, 8), errors.slice(0, 3));
-
-    pendingImport = toAdd;
-    showModal('#modal-import');
   }
 
   function previewTable(recs, errs) {
@@ -692,7 +779,7 @@
     $('#btn-clear').addEventListener('click', clearAll);
 
     $('#manual-form').addEventListener('submit', submitManual);
-    $('#manual-form').type.addEventListener('change', updateStatutVisibility);
+    typeSelect().addEventListener('change', updateStatutVisibility);
     $('#btn-cancel-edit').addEventListener('click', cancelEdit);
 
     $('#data-tbody').addEventListener('click', e => {
@@ -712,7 +799,9 @@
     });
 
     $('#import-confirm').addEventListener('click', confirmImport);
-    $('#import-cancel').addEventListener('click', () => { closeModal('#modal-import'); pendingImport = null; });
+    $('#import-cancel').addEventListener('click', () => { closeModal('#modal-import'); pendingImport = null; currentImport = null; });
+    $('#import-default-type').addEventListener('change', () => refreshImportPreview());
+    $('#import-skip-duplicates').addEventListener('change', () => refreshImportPreview());
     $$('.modal-close').forEach(b => b.addEventListener('click', e => {
       closeModal('#' + e.target.closest('.modal').id);
       pendingImport = null;
@@ -742,8 +831,8 @@
   function init() {
     load();
     bindEvents();
-    $('#manual-form').date.value = U.todayISO();
-    $('#manual-form').tva.value = settings.defaultTVA;
+    formField('date').value = U.todayISO();
+    formField('tva').value = settings.defaultTVA;
     $('#opt-include-devis').checked = settings.includeDevis;
     updateStatutVisibility();
     refreshAll();

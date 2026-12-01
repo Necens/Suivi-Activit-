@@ -1,0 +1,144 @@
+/* Test de bout en bout du parcours utilisateur dans un vrai DOM (jsdom) */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const ROOT = path.join(__dirname, '..');
+let failures = 0;
+function eq(actual, expected, label) {
+  const a = JSON.stringify(actual), e = JSON.stringify(expected);
+  if (a === e) console.log('  OK   ' + label);
+  else { failures++; console.log('  FAIL ' + label + '\n    attendu: ' + e + '\n    obtenu : ' + a); }
+}
+
+/* Stub canvas : jsdom n'implémente pas le 2D */
+function stubCanvas(window) {
+  const noop = () => {};
+  const ctx = {
+    setTransform: noop, clearRect: noop, fillRect: noop, beginPath: noop,
+    moveTo: noop, lineTo: noop, arc: noop, closePath: noop, fill: noop,
+    stroke: noop, fillText: noop,
+    measureText: () => ({ width: 30 }),
+    fillStyle: '', strokeStyle: '', font: '', textAlign: '', textBaseline: ''
+  };
+  window.HTMLCanvasElement.prototype.getContext = () => ctx;
+}
+
+async function main() {
+  const dom = await JSDOM.fromFile(path.join(ROOT, 'index.html'), {
+    resources: 'usable',
+    runScripts: 'dangerously',
+    pretendToBeVisual: true,
+    beforeParse(window) {
+      stubCanvas(window);
+      window.DecompressionStream = DecompressionStream;
+      window.Response = Response;
+      window.Blob = Blob;
+      window.onerror = (msg) => { window.__errors.push(String(msg)); };
+      window.__errors = [];
+    }
+  });
+  const { window } = dom;
+  await new Promise(r => window.addEventListener('load', r));
+  await new Promise(r => setTimeout(r, 100));
+
+  const $ = sel => window.document.querySelector(sel);
+  const visible = sel => !$(sel).classList.contains('hidden');
+
+  eq(window.__errors, [], 'aucune erreur JS au chargement');
+  eq(visible('#empty-state'), true, 'état vide affiché');
+
+  /* Ajout manuel */
+  const field = name => $('#manual-form [name="' + name + '"]');
+  field('date').value = '2025-03-10';
+  field('type').value = 'facture';
+  field('numero').value = 'FA-1';
+  field('client').value = 'Client Test';
+  field('activite').value = 'Maçonnerie';
+  field('montant').value = '1 500,50';
+  field('tva').value = '20';
+  $('#manual-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await new Promise(r => setTimeout(r, 20));
+  const norm = s => String(s).replace(/[\s\u00a0\u202f]/g, '');
+  eq(norm($('#kpi-total').textContent), norm('1 500,50 €'), 'KPI après ajout manuel');
+
+  /* Import CSV */
+  async function importFile(fileName, buffer) {
+    const file = new File([buffer], fileName, { type: 'application/octet-stream' });
+    const input = $('#file-input');
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    input.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 50));
+  }
+
+  const csv = fs.readFileSync(path.join(ROOT, 'assets', 'modele-import.csv'));
+  await importFile('modele-import.csv', csv);
+  eq(visible('#modal-import'), true, 'modale d\'import ouverte pour CSV');
+  eq($('#import-file-name').textContent, 'modele-import.csv', 'nom de fichier affiché');
+  eq($('#map-date').value, '0', 'colonne Date auto-détectée');
+  eq($('#map-montantHT').value, '5', 'colonne Montant HT auto-détectée');
+  eq($('#import-confirm').disabled, false, 'bouton Importer actif');
+  $('#import-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 50));
+  eq(visible('#modal-import'), false, 'modale fermée après confirmation');
+  eq(window.__errors, [], 'aucune erreur JS pendant l\'import CSV');
+  const totalAfterCsv = $('#kpi-total').textContent;
+  console.log('  info KPI après import CSV :', totalAfterCsv);
+
+  /* Import XLSX */
+  const xlsx = fs.readFileSync(path.join(ROOT, 'tests', 'sample.xlsx'));
+  await importFile('sample.xlsx', xlsx);
+  eq(visible('#modal-import'), true, 'modale ouverte pour XLSX');
+  eq($('#import-stats').textContent.includes('ligne'), true, 'lignes détectées dans XLSX');
+  $('#import-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 50));
+  eq(window.__errors, [], 'aucune erreur JS pendant l\'import XLSX');
+
+  /* Import XLS */
+  const xls = fs.readFileSync(path.join(ROOT, 'tests', 'sample.xls'));
+  await importFile('sample.xls', xls);
+  eq(visible('#modal-import'), true, 'modale ouverte pour XLS');
+  $('#import-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 50));
+  eq(window.__errors, [], 'aucune erreur JS pendant l\'import XLS');
+
+  /* Fichier aux en-têtes non reconnus → la modale s'ouvre quand même, mapping manuel */
+  const oddCsv = 'Période;Montant facturé\n01/06/2025;2000\n15/06/2025;350,5\n';
+  await importFile('export-etrange.csv', Buffer.from(oddCsv, 'utf8'));
+  eq(visible('#modal-import'), true, 'modale ouverte malgré des en-têtes inconnus');
+  eq($('#import-confirm').disabled, true, 'import bloqué tant que les colonnes ne sont pas assignées');
+  eq($('#import-warning').textContent.includes('Date'), true, 'avertissement colonne Date');
+  $('#map-date').value = '0';
+  $('#map-date').dispatchEvent(new window.Event('change', { bubbles: true }));
+  $('#map-montantHT').value = '1';
+  $('#map-montantHT').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq($('#import-confirm').disabled, false, 'import débloqué après assignation manuelle');
+  eq($('#import-stats').textContent.includes('2 lignes prêtes'), true, '2 lignes prêtes après mapping manuel');
+  $('#import-confirm').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 50));
+  eq(window.__errors, [], 'aucune erreur JS pendant l\'import à mapping manuel');
+
+  /* Filtres */
+  $('#f-year').value = '2025';
+  $('#f-year').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq(window.__errors, [], 'aucune erreur JS avec filtre année');
+  $('#f-activite').value = 'Maçonnerie';
+  $('#f-activite').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+
+  /* Comparatif */
+  window.document.querySelector('[data-tab="compare"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq(window.__errors, [], 'aucune erreur JS dans le comparatif');
+
+  eq($('#data-tbody').querySelectorAll('tr').length > 0, true, 'tableau de données rempli');
+
+  console.log(failures === 0 ? '\n✅ Parcours UI complet validé' : `\n❌ ${failures} échec(s)`);
+  process.exit(failures === 0 ? 0 : 1);
+}
+
+main().catch(err => { console.error('ERREUR:', err); process.exit(1); });

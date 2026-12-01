@@ -406,3 +406,18 @@ td.down, .down { color: #b91c1c; font-weight: 600; }
   font-size: 12.5px;
   padding: 10px 20px 30px;
 }
+
+/* ---------- Correspondance des colonnes (import) ---------- */
+
+.mapping-ui {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.map-field { display: flex; flex-direction: column; gap: 3px; }
+.map-field label { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.map-field select { font-size: 13px; padding: 6px 8px; }
+
+.warning { color: #b45309; font-size: 13px; font-weight: 600; margin: 6px 0; }

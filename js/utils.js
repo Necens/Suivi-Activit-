@@ -47,6 +47,35 @@
       if (isNaN(d) || d.getUTCDate() !== +m[1]) return null;
       return y + '-' + pad2(+m[2]) + '-' + pad2(+m[1]);
     }
+    return parseFrenchTextDate(s);
+  }
+
+  /* « 15 janvier 2025 », « 15 janv. 25 », « janvier 2025 » */
+  const FR_MONTHS = {
+    jan: 1, janv: 1, january: 1,
+    fev: 2, fevr: 2, fevrier: 2, feb: 2,
+    mar: 3, mars: 3, march: 3,
+    avr: 4, avril: 4, apr: 4,
+    mai: 5, may: 5,
+    juin: 6, jun: 6, june: 6,
+    juil: 7, juill: 7, jul: 7, july: 7,
+    aou: 8, août: 8, aug: 8,
+    sep: 9, sept: 9, september: 9,
+    oct: 10, octobre: 10, october: 10,
+    nov: 11, novembre: 11, november: 11,
+    dec: 12, decembre: 12, december: 12
+  };
+
+  function parseFrenchTextDate(s) {
+    const clean = s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^le\s+/, '').replace(/\s+/g, ' ').trim();
+    let m = clean.match(/^(\d{1,2}) ([a-z]+)\.? (\d{2,4})$/);
+    if (m && FR_MONTHS[m[2]]) {
+      let y = +m[3];
+      if (y < 100) y += y < 50 ? 2000 : 1900;
+      return y + '-' + pad2(FR_MONTHS[m[2]]) + '-' + pad2(+m[1]);
+    }
+    m = clean.match(/^([a-z]+)\.? (\d{4})$/);
+    if (m && FR_MONTHS[m[1]]) return m[2] + '-' + pad2(FR_MONTHS[m[1]]) + '-01';
     return null;
   }
 

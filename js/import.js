@@ -11,9 +11,9 @@
     ['type', [/^type/, /^nature/, /^typedoc/]],
     ['numero', [/^n(um|°|$)/, /^ref/, /^piece/, /numero/]],
     ['client', [/^client/, /^nom/, /^tiers/, /^societe/, /^raison/]],
-    ['activite', [/activite/, /^metier/, /categor/, /^chantier/, /prestation/, /^travail/]],
-    ['montantHT', [/^montantht/, /^totalht/, /^ht$/, /^montanthors/, /^montant$/, /^total$/, /^somme$/]],
-    ['montantTTC', [/ttc/, /^totalttc/]],
+    ['activite', [/activite/, /^metier/, /categor/, /^chantier/, /prestation/, /^travail/, /^affaire/, /^typetravaux/, /^travaux/]],
+    ['montantHT', [/^montantht/, /^totalht/, /^ht$/, /^montanthors/, /^montant$/, /^total$/, /^somme$/, /^netht/, /^baseht/, /^montantfacture/, /^credit$/]],
+    ['montantTTC', [/ttc/, /^totalttc/, /^netapayer/, /^totalapayer/, /^netttc/, /^montantapayer/]],
     ['tauxTVA', [/^tva/, /tauxtva/, /tauxdetva/, /^pourcentagetva/, /^pourcentagetaxes/]],
     ['statut', [/^statut/, /^etat$/, /status/, /^reglement/, /^paiement/]],
     ['description', [/description/, /libelle/, /commentaire/, /^objet/, /^note/, /^detail/, /^chantier/]]
