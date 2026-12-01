@@ -47,6 +47,10 @@ Le menu déroulant **« Catégorie »** contient par défaut **Rénovation** et 
 **ajouter vos propres catégories** (ex. Entretien, Neuf…). Dans chaque catégorie, créez autant de
 **sous-catégories** que voulu (ex. dans Rénovation : Maçonnerie, Peinture, Plomberie…).
 
+Dans **tous les menus déroulants** Catégorie et Sous-catégorie (formulaire d'ajout manuel, modale
+d'import PDF, filtres), la dernière option **« ＋ Ajouter une catégorie… »** ou **« ＋ Ajouter une
+sous-catégorie… »** permet de créer directement depuis le menu.
+
 Dans l'onglet *Données & import*, la carte **« Catégories & sous-catégories »** permet de :
 
 - ajouter une catégorie (elle apparaît aussitôt dans le menu déroulant) ;

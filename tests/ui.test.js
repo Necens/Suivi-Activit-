@@ -140,6 +140,25 @@ async function main() {
   $('#f-categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
   await new Promise(r => setTimeout(r, 20));
 
+  /* Ajout depuis les menus de filtres */
+  window.prompt = () => 'Travaux d\'urgence';
+  $('#f-categorie').value = '__add__';
+  $('#f-categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq($('#f-categorie').innerHTML.includes('Travaux'), true, 'catégorie ajoutée depuis le filtre');
+  eq($('#f-categorie').value, 'all', 'filtre réinitialisé après création');
+  $('#f-categorie').value = 'Rénovation';
+  $('#f-categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  window.prompt = () => 'Cuisine';
+  $('#f-sub').value = '__add__';
+  $('#f-sub').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq($('#cat-list').textContent.includes('Cuisine'), true, 'sous-catégorie ajoutée depuis le filtre');
+  $('#f-categorie').value = 'all';
+  $('#f-categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+
   /* Import XLSX */
   const xlsx = fs.readFileSync(path.join(ROOT, 'tests', 'sample.xlsx'));
   await importFile('sample.xlsx', xlsx);

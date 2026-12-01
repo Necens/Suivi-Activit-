@@ -988,11 +988,13 @@
 
     const catSel = $('#f-categorie');
     catSel.innerHTML = '<option value="all">Toutes</option>' +
-      settings.categories.map(c => `<option value="${esc(c.nom)}" ${c.nom === filters.categorie ? 'selected' : ''}>${esc(c.nom)}</option>`).join('');
+      settings.categories.map(c => `<option value="${esc(c.nom)}" ${c.nom === filters.categorie ? 'selected' : ''}>${esc(c.nom)}</option>`).join('') +
+      `<option value="${ADD_OPT}">＋ Ajouter une catégorie…</option>`;
     if (filters.categorie !== 'all' && !settings.categories.some(c => c.nom === filters.categorie)) filters.categorie = 'all';
     catSel.value = filters.categorie;
     const subSel = $('#f-sub');
-    subSel.innerHTML = '<option value="all">Toutes</option>' + subFilterOptions(filters.categorie === 'all' ? null : filters.categorie, filters.sub);
+    subSel.innerHTML = '<option value="all">Toutes</option>' + subFilterOptions(filters.categorie === 'all' ? null : filters.categorie, filters.sub) +
+      (filters.categorie === 'all' ? '' : `<option value="${ADD_OPT}">＋ Ajouter une sous-catégorie…</option>`);
     if (filters.sub !== 'all' && !Array.from(subSel.options).some(o => o.value === filters.sub)) { filters.sub = 'all'; subSel.value = 'all'; }
   }
 
@@ -1033,13 +1035,42 @@
     $('#f-year').addEventListener('change', e => { filters.year = e.target.value; renderDashboard(); renderTable(); });
     $('#f-month').addEventListener('change', e => { filters.month = e.target.value; renderDashboard(); renderTable(); });
     $('#f-categorie').addEventListener('change', e => {
-      filters.categorie = e.target.value;
+      if (e.target.value === ADD_OPT) {
+        const nom = prompt('Nom de la nouvelle catégorie :');
+        if (nom && nom.trim()) {
+          ensureCategory(nom.trim(), '');
+          save();
+          toast('Catégorie « ' + nom.trim() + ' » ajoutée.');
+          renderCategoriesManager();
+          filters.categorie = 'all';
+        } else {
+          filters.categorie = 'all';
+        }
+      } else {
+        filters.categorie = e.target.value;
+      }
       filters.sub = 'all';
       refreshFilters();
       renderDashboard();
       renderTable();
     });
-    $('#f-sub').addEventListener('change', e => { filters.sub = e.target.value; renderDashboard(); renderTable(); });
+    $('#f-sub').addEventListener('change', e => {
+      if (e.target.value === ADD_OPT) {
+        const nom = prompt('Nouvelle sous-catégorie pour « ' + filters.categorie + ' » :');
+        if (nom && nom.trim()) {
+          ensureCategory(filters.categorie, nom.trim());
+          save();
+          toast('Sous-catégorie « ' + nom.trim() + ' » ajoutée à « ' + filters.categorie + ' ».');
+          renderCategoriesManager();
+        }
+        filters.sub = 'all';
+        refreshFilters();
+      } else {
+        filters.sub = e.target.value;
+      }
+      renderDashboard();
+      renderTable();
+    });
     $('#f-search').addEventListener('input', e => { filters.search = e.target.value.trim(); renderTable(); });
 
     $('#opt-include-devis').addEventListener('change', e => {
