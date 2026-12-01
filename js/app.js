@@ -337,7 +337,6 @@
     const list = filtered().sort((a, b) => {
       let va, vb;
       if (sortKey === 'montantHT') { va = a.montantHT || 0; vb = b.montantHT || 0; }
-      else if (sortKey === 'montantGO') { va = a.montantGO || 0; vb = b.montantGO || 0; }
       else if (sortKey === 'ttc') { va = ttc(a); vb = ttc(b); }
       else { va = a[sortKey]; vb = b[sortKey]; }
       if (typeof va === 'string') return sortDir * va.localeCompare(String(vb), 'fr');
@@ -352,12 +351,11 @@
       '<th>N°</th>',
       '<th>Client</th>',
       '<th data-sort="categorie">Catégorie</th>',
-      '<th data-sort="montantHT" class="num">Montant HT</th>',
-      '<th data-sort="montantGO" class="num">Dont G.O.</th>'
+      '<th data-sort="montantHT" class="num">Montant HT</th>'
     ].concat(catNames.map(n => `<th class="num">${esc(n)}</th>`)).concat(['<th></th>']).join('');
     const body = $('#data-tbody');
     if (!list.length) {
-      body.innerHTML = `<tr><td colspan="${8 + catNames.length}" class="empty-cell">Aucune ligne. Importez des PDF de factures ou ajoutez une saisie manuelle.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="${7 + catNames.length}" class="empty-cell">Aucune ligne. Importez des PDF de factures ou ajoutez une saisie manuelle.</td></tr>`;
       return;
     }
     body.innerHTML = list.map(r => {
@@ -370,7 +368,6 @@
         <td>${esc(r.client)}</td>
         <td>${esc(r.categorie)}</td>
         <td class="num">${U.money(r.montantHT || 0)}</td>
-        <td class="num">${r.montantGO ? U.money(r.montantGO) : '—'}</td>
         ${catNames.map(n => `<td class="num">${parts[n] ? U.money(parts[n]) : '—'}</td>`).join('')}
         <td class="row-actions">
           <button class="icon-btn edit" title="Modifier">✏️</button>
