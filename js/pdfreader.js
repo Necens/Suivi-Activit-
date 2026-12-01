@@ -235,7 +235,8 @@
   }
 
   function extractInvoiceFields(text) {
-    const lines = text.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const norm = text.replace(/(\d)\s*!\s*(\d{3})/g, '$1 $2');
+    const lines = norm.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
     let client = '', date = null, montantHT = null;
 
     const DATE_RE = /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/;
@@ -304,7 +305,7 @@
       let best = 0;
       const re = new RegExp(NUM_RE.source, 'g');
       let m;
-      while ((m = re.exec(text))) {
+      while ((m = re.exec(norm))) {
         const n = U.parseNumber(m[0]);
         if (n != null && n > best && n < 1e9) best = n;
       }

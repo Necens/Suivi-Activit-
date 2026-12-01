@@ -204,6 +204,21 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     const totalFields = PR.extractInvoiceFields(await PR.extractText(fs.readFileSync(path.join(__dirname, 'sample-total.pdf'))));
     eq(totalFields, { client: 'Mme Bernard', date: '2025-04-25', montantHT: 3200 }, 'pdf: TOTAL en H.T. pris en priorité');
 
+    console.log('--- séparateur de milliers mal encodé (!) dans le PDF ---');
+    const exclText = [
+      '2!000,00 "',
+      '100%',
+      '30!000,00 "',
+      'TOTAL HT',
+      '30!000,00 "',
+      'TVA 20%',
+      '6!000,00 "',
+      'TOTAL TTC',
+      '36!000,00 "'
+    ].join('\n');
+    const exclFields = PR.extractInvoiceFields(exclText);
+    eq(exclFields, { client: '', date: null, montantHT: 30000 }, 'pdf: séparateur de milliers ! corrigé');
+
     console.log('--- PDF sans texte (scanné) ---');
     const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
     eq(emptyFields, { client: '', date: null, montantHT: null }, 'pdf scanné: champs vides');
