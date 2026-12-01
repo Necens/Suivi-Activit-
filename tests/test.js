@@ -219,6 +219,22 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     const exclFields = PR.extractInvoiceFields(exclText);
     eq(exclFields, { client: '', date: null, montantHT: 30000 }, 'pdf: séparateur de milliers ! corrigé');
 
+    console.log('--- référence devis entre le TOTAL H.T. et son montant ---');
+    const refText = [
+      'Montant du march} (H.T.) :',
+      'R}f}rence du march} :',
+      'ACOMPTE N°4',
+      'TOTAL EN " T.T.C.',
+      'TVA 10%',
+      'TOTAL EN " H.T.',
+      'Devis 17091101 V5  - 22/03/2018',
+      'Acompte n°2 (H.T.) : Vers}',
+      '30!000,00 "',
+      'Acompte n°1 (H.T.) : Vers}'
+    ].join('\n');
+    const refFields = PR.extractInvoiceFields(refText);
+    eq(refFields.montantHT, 30000, 'pdf: numéro de devis ignoré, montant HT correct');
+
     console.log('--- PDF sans texte (scanné) ---');
     const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
     eq(emptyFields, { client: '', date: null, montantHT: null }, 'pdf scanné: champs vides');

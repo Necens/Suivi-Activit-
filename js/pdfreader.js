@@ -276,6 +276,8 @@
       return n != null && n !== 0 ? n : null;
     }
 
+    const VALUE_SKIP = /ttc|tva|taux|%|sous\s*-?\s*total|devis|acompte|facture|r[ée]f[ée]rence|n[°o¡]|date|vers|page|iban|bic|rib|siret|capital|contact|email|t[ée]l/i;
+
     function pickAmount(match) {
       let found = null;
       for (let i = 0; i < lines.length; i++) {
@@ -283,8 +285,8 @@
         const idx = lines[i].search(/h\.?\s*t/i);
         const same = numberIn(lines[i].slice(idx + 2));
         if (same != null) { found = same; continue; }
-        for (let j = 1; j <= 2 && i + j < lines.length; j++) {
-          if (/ttc|tva|taux|%|sous\s*-?\s*total/i.test(lines[i + j])) continue;
+        for (let j = 1; j <= 4 && i + j < lines.length; j++) {
+          if (VALUE_SKIP.test(lines[i + j])) continue;
           const below = numberIn(lines[i + j]);
           if (below != null) { found = below; break; }
         }
