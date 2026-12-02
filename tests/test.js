@@ -259,6 +259,46 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     eq(jumbledFields.client, 'Patrice Dumas', 'pdf: client extrait (flux mélangé)');
     eq(jumbledFields.date, '2019-01-17', 'pdf: date extraite (flux mélangé)');
 
+    console.log('--- facture d\'acompte au flux mélangé : bloc de totaux (dernier = acompte) ---');
+    const acompteJumbled = [
+      'SARL Necens Plus',
+      '2 rue Abel - 75012 Paris',
+      'Siret 821 876 927 00020',
+      'Client:',
+      'Eric MARTY',
+      '3!950,00',
+      '395,00',
+      '4!345,00',
+      '1!975,00',
+      '197,50',
+      '2!172,50',
+      'Date:',
+      '05/02/19',
+      'ACOMPTE N¡1 EN " H.T. - 50%',
+      'TVA 10%',
+      'ACOMPTE N¡1 EN " T.T.C.',
+      'TOTAL EN " T.T.C.',
+      'TOTAL EN " H.T.',
+      '75005 Paris - 4ème étage',
+      'ht.205cm et largeur environ 50cm'
+    ].join('\n');
+    const acompteJumbledFields = PR.extractInvoiceFields(acompteJumbled);
+    eq(acompteJumbledFields.montantHT, 1975, 'pdf: acompte H.T. retrouvé malgré le flux mélangé');
+    eq(acompteJumbledFields.client, 'Eric MARTY', 'pdf: client extrait (acompte flux mélangé)');
+
+    console.log('--- facture d\'acompte : dernière ligne H.T. prioritaire ---');
+    const acompteText = [
+      'TOTAL EN € H.T. 3!950,00',
+      'TVA 10% 395,00',
+      'TOTAL EN € T.T.C. 4!345,00',
+      'ACOMPTE N°1 EN € H.T. - 50%',
+      '1!975,00',
+      'TVA 10% 197,50',
+      'ACOMPTE N°1 EN € T.T.C. 2!172,50'
+    ].join('\n');
+    const acompteFields = PR.extractInvoiceFields(acompteText);
+    eq(acompteFields.montantHT, 1975, 'pdf: acompte H.T. pris en dernier');
+
     console.log('--- PDF avec commentaires % et virgules dans le flux (blocage avant) ---');
     const commentFields = PR.extractInvoiceFields(await PR.extractText(fs.readFileSync(path.join(__dirname, 'sample-comment.pdf'))));
     eq(commentFields.montantHT, 2450, 'pdf: flux avec % et virgules lu sans blocage');

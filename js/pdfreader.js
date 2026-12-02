@@ -274,10 +274,11 @@
       }
     }
 
-    function numberIn(str) {
+    function numberIn(str, requireCents) {
       if (!str) return null;
       const m = str.match(NUM_RE);
       if (!m) return null;
+      if (requireCents && !/[.,]\d{2}/.test(m[0])) return null;
       const n = U.parseNumber(m[0]);
       return n != null && n !== 0 ? n : null;
     }
@@ -289,11 +290,11 @@
       for (let i = 0; i < lines.length; i++) {
         if (!match(lines[i])) continue;
         const idx = lines[i].search(/h\.?\s*t/i);
-        const same = numberIn(lines[i].slice(idx + 2));
+        const same = numberIn(lines[i].slice(idx + 2), true);
         if (same != null) { found = same; continue; }
         for (let j = 1; j <= 4 && i + j < lines.length; j++) {
           if (VALUE_SKIP.test(lines[i + j])) continue;
-          const below = numberIn(lines[i + j]);
+          const below = numberIn(lines[i + j], true);
           if (below != null) { found = below; break; }
         }
       }
@@ -301,7 +302,7 @@
     }
 
     const amountMatches = [
-      l => /total/i.test(l) && /h\.?\s*t/i.test(l) && !/ttc/i.test(l) && !/sous\s*-?\s*total/i.test(l),
+      l => /total|acompte/i.test(l) && /h\.?\s*t/i.test(l) && !/ttc/i.test(l) && !/sous\s*-?\s*total/i.test(l),
       l => /montant|net|somme/i.test(l) && /h\.?\s*t/i.test(l) && !/ttc/i.test(l),
       l => /\bht\b/i.test(l) && !/ttc/i.test(l)
     ];
@@ -309,7 +310,7 @@
       montantHT = pickAmount(match);
       if (montantHT != null) break;
     }
-    if (montantHT == null && /t\.?\s*t\.?\s*c/i.test(norm)) {
+    if (montantHT == null) {
       const DEC_RE = /\d{1,3}(?:[ \u00a0\u202f.]\d{3})+[.,]\d{2}|\d+[.,]\d{2}/g;
       const nums = [];
       for (const l of lines) {
@@ -317,21 +318,28 @@
         let m;
         while ((m = re.exec(l))) {
           const n = U.parseNumber(m[0]);
-          if (n != null && n > 0 && !nums.includes(n)) nums.push(n);
+          if (n != null && n > 0) nums.push(n);
         }
       }
-      const ttc = nums.length ? Math.max(...nums) : 0;
-      if (ttc > 0) {
-        const rateM = norm.match(/tva[^%\n]{0,30}?(\d{1,2}(?:[.,]\d+)?)\s*%/i);
-        const rate = rateM ? U.parseNumber(rateM[1]) : null;
-        if (rate != null && rate > 0 && rate < 100) {
-          const ht = Math.round(ttc / (1 + rate / 100) * 100) / 100;
-          if (nums.some(n => Math.abs(n - ht) < 0.01)) montantHT = ht;
-        }
-        if (montantHT == null) {
-          for (const b of nums) {
-            const ht = Math.round((ttc - b) * 100) / 100;
-            if (ht > b && nums.some(n => Math.abs(n - ht) < 0.01)) { montantHT = ht; break; }
+      for (let k = nums.length - 3; k >= 0; k--) {
+        const ht = Math.max(nums[k], nums[k + 1]);
+        const tva = Math.min(nums[k], nums[k + 1]);
+        if (ht > 0 && Math.abs(ht + tva - nums[k + 2]) < 0.01) { montantHT = ht; break; }
+      }
+      if (montantHT == null && /t\.?\s*t\.?\s*c/i.test(norm)) {
+        const ttc = nums.length ? Math.max(...nums) : 0;
+        if (ttc > 0) {
+          const rateM = norm.match(/tva[^%\n]{0,30}?(\d{1,2}(?:[.,]\d+)?)\s*%/i);
+          const rate = rateM ? U.parseNumber(rateM[1]) : null;
+          if (rate != null && rate > 0 && rate < 100) {
+            const ht = Math.round(ttc / (1 + rate / 100) * 100) / 100;
+            if (nums.some(n => Math.abs(n - ht) < 0.01)) montantHT = ht;
+          }
+          if (montantHT == null) {
+            for (const b of nums) {
+              const ht = Math.round((ttc - b) * 100) / 100;
+              if (ht > b && nums.some(n => Math.abs(n - ht) < 0.01)) { montantHT = ht; break; }
+            }
           }
         }
       }
