@@ -259,6 +259,12 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     eq(jumbledFields.client, 'Patrice Dumas', 'pdf: client extrait (flux mélangé)');
     eq(jumbledFields.date, '2019-01-17', 'pdf: date extraite (flux mélangé)');
 
+    console.log('--- PDF avec commentaires % et virgules dans le flux (blocage avant) ---');
+    const commentFields = PR.extractInvoiceFields(await PR.extractText(fs.readFileSync(path.join(__dirname, 'sample-comment.pdf'))));
+    eq(commentFields.montantHT, 2450, 'pdf: flux avec % et virgules lu sans blocage');
+    eq(commentFields.client, 'Societe Martin', 'pdf: client extrait (flux avec %)');
+    eq(commentFields.date, '2024-11-05', 'pdf: date extraite (flux avec %)');
+
     console.log('--- PDF sans texte (scanné) ---');
     const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
     eq(emptyFields, { client: '', date: null, montantHT: null }, 'pdf scanné: champs vides');

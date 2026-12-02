@@ -186,12 +186,18 @@
       if (c === '<') { i += 2; continue; }
       if (c === '[' || c === ']') { i++; continue; }
       if (c === '/' || c === '(') { i++; continue; }
+      if (c === '%') {
+        const nl = str.indexOf('\n', i);
+        i = nl < 0 ? str.length : nl + 1;
+        continue;
+      }
       if (/\s/.test(c) || /[0-9+\-.]/.test(c)) { i++; continue; }
       /* opérateur : lettres */
       let op = '';
       while (i < str.length && /[A-Za-z'"*]/.test(str[i])) { op += str[i]; i++; }
-      if (op.length && op.length <= 2) flush(op);
-      else if (op.length > 2) pending = [];
+      if (!op.length) { i++; continue; }
+      if (op.length <= 2) flush(op);
+      else pending = [];
     }
     return out;
   }
