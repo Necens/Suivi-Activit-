@@ -1096,7 +1096,8 @@
   function bindEvents() {
     $$('.tab-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 
-    $('#chart-cat-select').addEventListener('change', e => { chartBreakdown = e.target.value; renderDashboard(); });
+    const chartSel = $('#chart-cat-select');
+    if (chartSel) chartSel.addEventListener('change', e => { chartBreakdown = e.target.value; renderDashboard(); });
     $('#f-year').addEventListener('change', e => { filters.year = e.target.value; renderDashboard(); renderTable(); });
     $('#f-month').addEventListener('change', e => { filters.month = e.target.value; renderDashboard(); renderTable(); });
     $('#f-categorie').addEventListener('change', e => {
