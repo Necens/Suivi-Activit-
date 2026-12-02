@@ -235,7 +235,7 @@
   }
 
   function extractInvoiceFields(text) {
-    const norm = text.replace(/(\d)\s*!\s*(\d{3})/g, '$1 $2');
+    const norm = text.replace(/(\d)\s*["!]\s*(\d{3})/g, '$1 $2');
     const lines = norm.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
     let client = '', date = null, montantHT = null;
 
@@ -302,6 +302,33 @@
     for (const match of amountMatches) {
       montantHT = pickAmount(match);
       if (montantHT != null) break;
+    }
+    if (montantHT == null && /t\.?\s*t\.?\s*c/i.test(norm)) {
+      const DEC_RE = /\d{1,3}(?:[ \u00a0\u202f.]\d{3})+[.,]\d{2}|\d+[.,]\d{2}/g;
+      const nums = [];
+      for (const l of lines) {
+        const re = new RegExp(DEC_RE.source, 'g');
+        let m;
+        while ((m = re.exec(l))) {
+          const n = U.parseNumber(m[0]);
+          if (n != null && n > 0 && !nums.includes(n)) nums.push(n);
+        }
+      }
+      const ttc = nums.length ? Math.max(...nums) : 0;
+      if (ttc > 0) {
+        const rateM = norm.match(/tva[^%\n]{0,30}?(\d{1,2}(?:[.,]\d+)?)\s*%/i);
+        const rate = rateM ? U.parseNumber(rateM[1]) : null;
+        if (rate != null && rate > 0 && rate < 100) {
+          const ht = Math.round(ttc / (1 + rate / 100) * 100) / 100;
+          if (nums.some(n => Math.abs(n - ht) < 0.01)) montantHT = ht;
+        }
+        if (montantHT == null) {
+          for (const b of nums) {
+            const ht = Math.round((ttc - b) * 100) / 100;
+            if (ht > b && nums.some(n => Math.abs(n - ht) < 0.01)) { montantHT = ht; break; }
+          }
+        }
+      }
     }
     if (montantHT == null) {
       let best = 0;

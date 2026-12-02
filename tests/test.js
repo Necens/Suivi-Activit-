@@ -235,6 +235,30 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     const refFields = PR.extractInvoiceFields(refText);
     eq(refFields.montantHT, 30000, 'pdf: numéro de devis ignoré, montant HT correct');
 
+    console.log('--- PDF avec flux mélangé : libellés loin des valeurs, séparateur " ---');
+    const jumbledText = [
+      'SARL Necens Plus',
+      '2 rue Abel - 75012 Paris',
+      'Siret 821 876 927 00020',
+      'Client:',
+      'Patrice Dumas',
+      '1"126,76',
+      '112,68',
+      '1"239,44',
+      '620,44',
+      'FACTURE N¡ 19-01-02',
+      'Date:',
+      '17/01/19',
+      'TOTAL EN # H.T.',
+      'TVA 10%',
+      'TOTAL EN # T.T.C.',
+      'Reste à payer'
+    ].join('\n');
+    const jumbledFields = PR.extractInvoiceFields(jumbledText);
+    eq(jumbledFields.montantHT, 1126.76, 'pdf: montant HT retrouvé malgré le flux mélangé');
+    eq(jumbledFields.client, 'Patrice Dumas', 'pdf: client extrait (flux mélangé)');
+    eq(jumbledFields.date, '2019-01-17', 'pdf: date extraite (flux mélangé)');
+
     console.log('--- PDF sans texte (scanné) ---');
     const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
     eq(emptyFields, { client: '', date: null, montantHT: null }, 'pdf scanné: champs vides');
