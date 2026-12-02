@@ -305,6 +305,101 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     eq(commentFields.client, 'Societe Martin', 'pdf: client extrait (flux avec %)');
     eq(commentFields.date, '2024-11-05', 'pdf: date extraite (flux avec %)');
 
+    console.log('--- PDF multi-polices : CMaps ToUnicode par police (plages bfrange) ---');
+    const cmapA = [
+      '/CIDInit /ProcSet findresource begin',
+      '12 dict begin',
+      'begincmap',
+      '1 begincodespacerange',
+      '<00><FF>',
+      'endcodespacerange',
+      '6 beginbfrange',
+      '<21><21><0043>',
+      '<22><22><006c>',
+      '<23><23><0069>',
+      '<24><24><0065>',
+      '<25><25><006e>',
+      '<26><26><0074>',
+      'endbfrange',
+      'endcmap',
+      'end'
+    ].join('\n');
+    const cmapB = [
+      '/CIDInit /ProcSet findresource begin',
+      '12 dict begin',
+      'begincmap',
+      '1 begincodespacerange',
+      '<00><FF>',
+      'endcodespacerange',
+      '1 beginbfrange',
+      '<21><24><0053>',
+      'endbfrange',
+      'endcmap',
+      'end'
+    ].join('\n');
+    const contentMulti = [
+      'BT /FA 12 Tf 50 700 Td (!"#$%&:) Tj ET',
+      'BT /FB 12 Tf 50 680 Td (!"#$) Tj ET',
+      'BT /FC 12 Tf 50 660 Td (Date : 15/06/2025) Tj ET',
+      'BT /FC 12 Tf 50 640 Td (TOTAL HT : 1!200,50) Tj ET'
+    ].join('\n');
+    const compA = zlib.deflateSync(Buffer.from(cmapA, 'latin1'));
+    const compB = zlib.deflateSync(Buffer.from(cmapB, 'latin1'));
+    const compC = zlib.deflateSync(Buffer.from(contentMulti, 'latin1'));
+    const pdfMulti = Buffer.concat([
+      Buffer.from('%PDF-1.4\n1 0 obj\n<< /Font << /FA 5 0 R /FB 6 0 R /FC 7 0 R >> >>\nendobj\n'),
+      Buffer.from('5 0 obj\n<< /Type /Font /ToUnicode 10 0 R >>\nendobj\n'),
+      Buffer.from('6 0 obj\n<< /Type /Font /ToUnicode 11 0 R >>\nendobj\n'),
+      Buffer.from('7 0 obj\n<< /Type /Font >>\nendobj\n'),
+      Buffer.from('10 0 obj\n<< /Length ' + compA.length + ' /Filter /FlateDecode >>\nstream\n'), compA, Buffer.from('\nendstream\nendobj\n'),
+      Buffer.from('11 0 obj\n<< /Length ' + compB.length + ' /Filter /FlateDecode >>\nstream\n'), compB, Buffer.from('\nendstream\nendobj\n'),
+      Buffer.from('20 0 obj\n<< /Length ' + compC.length + ' /Filter /FlateDecode >>\nstream\n'), compC, Buffer.from('\nendstream\nendobj\n'),
+      Buffer.from('trailer\n')
+    ]);
+    const multiText = await PR.extractText(pdfMulti);
+    eq(multiText.includes('Client'), true, 'pdf: plage bfrange simple expandée (police A)');
+    eq(multiText.includes('STUV'), true, 'pdf: plage bfrange incrémentale expandée (police B)');
+    const multiFields = PR.extractInvoiceFields(multiText);
+    eq(multiFields, { client: 'STUV', date: '2025-06-15', montantHT: 1200.5 }, 'pdf: champs extraits (multi-polices, police sans ToUnicode intacte)');
+
+    console.log('--- date : ligne devis/référence ignorée en dernier recours ---');
+    const devisDateText = [
+      'FACTURE ACOMPTE',
+      'Client: M. Test',
+      'Devis 19090401 V12 En cours - 23/03/2020',
+      'TOTAL HT : 1 000,00'
+    ].join('\n');
+    const devisDateFields = PR.extractInvoiceFields(devisDateText);
+    eq(devisDateFields, { client: 'M. Test', date: null, montantHT: 1000 }, 'pdf: date du devis non retenue');
+
+    console.log('--- montant : bloc de totaux prioritaire sur un libellé ambigu ---');
+    const guardText = [
+      'Client: M. Guard',
+      '23',
+      '\u202f',
+      '758,43',
+      '2',
+      '\u202f',
+      '375,84',
+      '26',
+      '\u202f',
+      '134,27',
+      '23',
+      '\u202f',
+      '758,43',
+      'TOTAL EN € H.T.',
+      'Devis 19090401 V12 En cours - 23/03/2020',
+      'Montant du marché (H.T.) :',
+      'Acompte n°2 (H.T.) :',
+      '63',
+      '\u202f',
+      '075,12',
+      'Acompte n°1 (H.T.) Rglé'
+    ].join('\n');
+    const guardFields = PR.extractInvoiceFields(guardText);
+    eq(guardFields.montantHT, 23758.43, 'pdf: montant HT validé par le bloc de totaux (HT+TVA=TTC)');
+    eq(guardFields.date, null, 'pdf: date du devis ignorée (bloc de totaux)');
+
     console.log('--- PDF sans texte (scanné) ---');
     const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
     eq(emptyFields, { client: '', date: null, montantHT: null }, 'pdf scanné: champs vides');

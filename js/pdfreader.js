@@ -49,7 +49,10 @@
       if (end < 0) continue;
       const dict = before.slice(before.lastIndexOf('<<'));
       const data = u8.subarray(streamStart, end);
-      out.push({ dict, data });
+      let om = null, omM;
+      const reObj = /(\d+)\s+0\s+obj/g;
+      while ((omM = reObj.exec(before))) om = omM;
+      out.push({ dict, data, objNum: om ? parseInt(om[1], 10) : null });
       re.lastIndex = end + 9;
     }
     return out;
@@ -88,10 +91,12 @@
       const reLin = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g;
       while ((m = reLin.exec(block))) {
         const start = parseInt(m[1], 16), end = parseInt(m[2], 16);
-        const base = unescapeHex(m[3]);
+        const width = m[3].length;
+        const base = parseInt(m[3], 16);
         if (end - start > 65535) continue;
         for (let c = start; c <= end; c++) {
-          const be = new Uint8Array([...base.slice(0, -2), (c >> 8) & 0xFF, c & 0xFF]);
+          const hex = (base + (c - start)).toString(16).padStart(width, '0');
+          const be = new Uint8Array(unescapeHex(hex));
           map.set(c, utf16be.decode(be));
         }
       }
@@ -121,18 +126,55 @@
     return latin1.decode(Uint8Array.from(bytes)).replace(/\0/g, '');
   }
 
-  /* Extrait les opérateurs de texte d'un flux de contenu */
-  function textFromContent(str, cmap) {
+  /* Associe chaque nom de police (ressources /Font) à sa CMap ToUnicode :
+     nom de police → n° objet de la police → n° objet du flux ToUnicode → CMap */
+  function buildFontCmaps(raw, cmapsByObj) {
+    const fontCmaps = new Map();
+    if (!cmapsByObj.size) return fontCmaps;
+    const objPos = [];
+    const reObj = /(\d+)\s+0\s+obj/g;
+    let m;
+    while ((m = reObj.exec(raw))) objPos.push({ num: parseInt(m[1], 10), idx: m.index });
+    const fontToUnicode = new Map();
+    const reTU = /\/ToUnicode\s+(\d+)\s+0\s+R/g;
+    while ((m = reTU.exec(raw))) {
+      const tu = parseInt(m[1], 10);
+      if (!cmapsByObj.has(tu)) continue;
+      let last = null;
+      for (const o of objPos) { if (o.idx < m.index) last = o; else break; }
+      if (last) fontToUnicode.set(last.num, tu);
+    }
+    const reFont = /\/Font\s*<<([\s\S]*?)>>/g;
+    while ((m = reFont.exec(raw))) {
+      const reRef = /\/([^\s\/<>()\[\]]+)\s+(\d+)\s+0\s+R/g;
+      let r;
+      while ((r = reRef.exec(m[1]))) {
+        const tu = fontToUnicode.get(parseInt(r[2], 10));
+        if (tu != null && cmapsByObj.has(tu)) fontCmaps.set(r[1], cmapsByObj.get(tu));
+      }
+    }
+    return fontCmaps;
+  }
+
+  /* Extrait les opérateurs de texte d'un flux de contenu.
+     cmapFor(nomPolice) donne la CMap propre à la police courante (opérateur Tf). */
+  function textFromContent(str, cmap, cmapFor) {
     let out = '';
     let pending = [];   // chaînes en attente (pour TJ)
+    let curFont = null;
+    let lastName = null;
+    const cmapNow = () => (cmapFor && cmapFor(curFont)) || cmap;
     const flush = op => {
-      if (op === 'Tj' || op === "'" || op === '"') {
+      if (op === 'Tf') {
+        curFont = lastName;
+        pending = [];
+      } else if (op === 'Tj' || op === "'" || op === '"') {
         const last = pending[pending.length - 1];
-        if (last && last.bytes) out += decodeString(last.bytes, cmap);
+        if (last && last.bytes) out += decodeString(last.bytes, cmapNow());
         pending = [];
         if (op === "'" || op === '"') out += '\n';
       } else if (op === 'TJ') {
-        for (const t of pending) if (t.bytes) out += decodeString(t.bytes, cmap);
+        for (const t of pending) if (t.bytes) out += decodeString(t.bytes, cmapNow());
         pending = [];
       } else if (op === 'Td' || op === 'TD' || op === 'T*' || op === 'ET') {
         pending = [];
@@ -185,7 +227,13 @@
       }
       if (c === '<') { i += 2; continue; }
       if (c === '[' || c === ']') { i++; continue; }
-      if (c === '/' || c === '(') { i++; continue; }
+      if (c === '/') {
+        let j = i + 1, name = '';
+        while (j < str.length && /[^\s\/<>()\[\]]/.test(str[j])) { name += str[j]; j++; }
+        if (name) lastName = name;
+        i = j;
+        continue;
+      }
       if (c === '%') {
         const nl = str.indexOf('\n', i);
         i = nl < 0 ? str.length : nl + 1;
@@ -204,28 +252,39 @@
 
   /* Extraction du texte complet d'un PDF */
   async function extractText(buffer) {
+    const raw = latin1.decode(new Uint8Array(buffer));
     const streams = await readStreams(buffer);
     let cmap = null;
     const cmaps = [];
+    const cmapsByObj = new Map();
     const contents = [];
     for (const s of streams) {
+      let txt = null;
       if (!/FlateDecode/.test(s.dict)) {
-        const txt = latin1.decode(s.data);
-        if (/beginbfchar|beginbfrange/.test(txt)) cmaps.push(parseCMap(txt));
-        else if (/\bBT\b/.test(txt) && /Tj|TJ/.test(txt)) contents.push(txt);
-        continue;
+        txt = latin1.decode(s.data);
+      } else {
+        const inflated = await inflate(s.data);
+        if (inflated) txt = latin1.decode(inflated);
       }
-      const inflated = await inflate(s.data);
-      if (!inflated) continue;
-      const txt = latin1.decode(inflated);
-      if (/beginbfchar|beginbfrange/.test(txt)) cmaps.push(parseCMap(txt));
-      else if (/\bBT\b/.test(txt) && /Tj|TJ/.test(txt)) contents.push(txt);
+      if (!txt) continue;
+      if (/beginbfchar|beginbfrange/.test(txt)) {
+        const map = parseCMap(txt);
+        cmaps.push(map);
+        if (s.objNum != null) cmapsByObj.set(s.objNum, map);
+      } else if (/\bBT\b/.test(txt) && /Tj|TJ/.test(txt)) {
+        contents.push(txt);
+      }
     }
     if (cmaps.length) {
       cmap = new Map();
       for (const c of cmaps) for (const [k, v] of c) if (!cmap.has(k)) cmap.set(k, v);
     }
-    return contents.map(c => textFromContent(c, cmap)).join('\n');
+    const fontCmaps = buildFontCmaps(raw, cmapsByObj);
+    /* Si les CMaps par police sont identifiables, une police sans ToUnicode
+       (encodage standard type MacRoman) doit rester en Windows-1252 : la CMap
+       fusionnée ne doit servir de repli que quand aucune police n'est résolue. */
+    const fallback = fontCmaps.size ? null : cmap;
+    return contents.map(c => textFromContent(c, fallback, name => fontCmaps.get(name))).join('\n');
   }
 
   /* ---------- Heuristiques facture ---------- */
@@ -241,7 +300,9 @@
   }
 
   function extractInvoiceFields(text) {
-    const norm = text.replace(/(\d)\s*["!]\s*(\d{3})/g, '$1 $2');
+    /* Reconstruit les nombres coupés entre deux lignes :
+       « 63 » + ligne espace fine + « 075,12 » → « 63 075,12 » */
+    const norm = text.replace(/(\d)\s*["!\u00a0\u202f]\s*(\d{3})/g, '$1 $2');
     const lines = norm.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
     let client = '', date = null, montantHT = null;
 
@@ -269,6 +330,7 @@
     }
     if (!date) {
       for (const l of lines) {
+        if (/devis|r[\u00e9e]f[\u00e9e]rence|acompte/i.test(l)) continue;
         const d = dateIn(l);
         if (d) { date = d; break; }
       }
@@ -306,27 +368,38 @@
       l => /montant|net|somme/i.test(l) && /h\.?\s*t/i.test(l) && !/ttc/i.test(l),
       l => /\bht\b/i.test(l) && !/ttc/i.test(l)
     ];
+    const DEC_RE = /\d{1,3}(?:[ \u00a0\u202f.]\d{3})+[.,]\d{2}|\d+[.,]\d{2}/g;
+    const nums = [];
+    for (const l of lines) {
+      const re = new RegExp(DEC_RE.source, 'g');
+      let m;
+      while ((m = re.exec(l))) {
+        const n = U.parseNumber(m[0]);
+        if (n != null && n > 0) nums.push(n);
+      }
+    }
+    function tripleHT() {
+      for (let k = nums.length - 3; k >= 0; k--) {
+        const ht = Math.max(nums[k], nums[k + 1]);
+        const tva = Math.min(nums[k], nums[k + 1]);
+        if (ht > 0 && Math.abs(ht + tva - nums[k + 2]) < 0.01) return ht;
+      }
+      return null;
+    }
     for (const match of amountMatches) {
       montantHT = pickAmount(match);
       if (montantHT != null) break;
     }
+    const tri = tripleHT();
+    if (montantHT != null && tri != null && Math.abs(tri - montantHT) > 0.01) {
+      const occ = nums.filter(n => Math.abs(n - tri) < 0.01).length;
+      if (occ >= 2) montantHT = tri;
+    }
     if (montantHT == null) {
-      const DEC_RE = /\d{1,3}(?:[ \u00a0\u202f.]\d{3})+[.,]\d{2}|\d+[.,]\d{2}/g;
-      const nums = [];
-      for (const l of lines) {
-        const re = new RegExp(DEC_RE.source, 'g');
-        let m;
-        while ((m = re.exec(l))) {
-          const n = U.parseNumber(m[0]);
-          if (n != null && n > 0) nums.push(n);
-        }
-      }
-      for (let k = nums.length - 3; k >= 0; k--) {
-        const ht = Math.max(nums[k], nums[k + 1]);
-        const tva = Math.min(nums[k], nums[k + 1]);
-        if (ht > 0 && Math.abs(ht + tva - nums[k + 2]) < 0.01) { montantHT = ht; break; }
-      }
-      if (montantHT == null && /t\.?\s*t\.?\s*c/i.test(norm)) {
+      montantHT = tri;
+    }
+    if (montantHT == null) {
+      if (/t\.?\s*t\.?\s*c/i.test(norm)) {
         const ttc = nums.length ? Math.max(...nums) : 0;
         if (ttc > 0) {
           const rateM = norm.match(/tva[^%\n]{0,30}?(\d{1,2}(?:[.,]\d+)?)\s*%/i);
