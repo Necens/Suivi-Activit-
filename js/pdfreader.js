@@ -319,7 +319,8 @@
     if (dateLabelIdx >= 0) {
       const l = lines[dateLabelIdx];
       const idx = l.search(/date\b\s*:?/i);
-      date = dateIn(l.slice(idx + 4)) || dateIn(lines[dateLabelIdx + 1] || '');
+      /* certains PDF mélangés placent la valeur au-dessus du libellé */
+      date = dateIn(l.slice(idx + 4)) || dateIn(lines[dateLabelIdx + 1] || '') || dateIn(lines[dateLabelIdx - 1] || '');
     }
     if (!date) {
       for (const l of lines) {
@@ -330,7 +331,7 @@
     }
     if (!date) {
       for (const l of lines) {
-        if (/devis|r[\u00e9e]f[\u00e9e]rence|acompte/i.test(l)) continue;
+        if (/devis|r[\u00e9e]f[\u00e9e]rence|acompte|facture\s*n/i.test(l)) continue;
         const d = dateIn(l);
         if (d) { date = d; break; }
       }
@@ -347,20 +348,29 @@
 
     const VALUE_SKIP = /ttc|tva|taux|%|sous\s*-?\s*total|devis|acompte|facture|r[ée]f[ée]rence|n[°o¡]|date|vers|page|iban|bic|rib|siret|capital|contact|email|t[ée]l/i;
 
+    /* Les libellés « TOTAL EN € H.T. » sont parfois éclatés sur 2-3 lignes :
+       on teste aussi les lignes jointes (la recherche de valeur reprend après le groupe).
+       Renvoie aussi s'il existe des libellés correspondants (any), pour éviter
+       de tomber sur un en-tête de colonne « Montant HT » quand les libellés
+       TOTAL/ACOMPTE existent mais que leur valeur est hors de portée. */
     function pickAmount(match) {
-      let found = null;
+      let found = null, any = false;
       for (let i = 0; i < lines.length; i++) {
-        if (!match(lines[i])) continue;
-        const idx = lines[i].search(/h\.?\s*t/i);
-        const same = numberIn(lines[i].slice(idx + 2), true);
-        if (same != null) { found = same; continue; }
-        for (let j = 1; j <= 4 && i + j < lines.length; j++) {
-          if (VALUE_SKIP.test(lines[i + j])) continue;
-          const below = numberIn(lines[i + j], true);
-          if (below != null) { found = below; break; }
+        for (let len = 1; len <= 3 && i + len <= lines.length; len++) {
+          const text = len === 1 ? lines[i] : lines.slice(i, i + len).join(' ');
+          if (!match(text)) continue;
+          any = true;
+          const idx = text.search(/h\.?\s*t/i);
+          const same = idx >= 0 ? numberIn(text.slice(idx + 2), true) : null;
+          if (same != null) { found = same; continue; }
+          for (let j = i + len; j < i + len + 4 && j < lines.length; j++) {
+            if (VALUE_SKIP.test(lines[j])) continue;
+            const below = numberIn(lines[j], true);
+            if (below != null) { found = below; break; }
+          }
         }
       }
-      return found;
+      return { found, any };
     }
 
     const amountMatches = [
@@ -386,9 +396,13 @@
       }
       return null;
     }
-    for (const match of amountMatches) {
-      montantHT = pickAmount(match);
-      if (montantHT != null) break;
+    const primary = pickAmount(amountMatches[0]);
+    montantHT = primary.found;
+    if (montantHT == null && !primary.any) {
+      for (const match of amountMatches.slice(1)) {
+        montantHT = pickAmount(match).found;
+        if (montantHT != null) break;
+      }
     }
     const tri = tripleHT();
     if (montantHT != null && tri != null && Math.abs(tri - montantHT) > 0.01) {

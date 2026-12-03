@@ -400,6 +400,52 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     eq(guardFields.montantHT, 23758.43, 'pdf: montant HT validé par le bloc de totaux (HT+TVA=TTC)');
     eq(guardFields.date, null, 'pdf: date du devis ignorée (bloc de totaux)');
 
+    console.log('--- facture au flux mélangé : en-tête de colonne « Montant HT » et libellés sur 3 lignes ---');
+    const courbetText = [
+      'Client:',
+      'M. et Mme REGNAULT',
+      'Montant HT',
+      'P.U.',
+      'D}signation',
+      'Qt}',
+      '7,00',
+      '67',
+      '\u202f',
+      '936,06',
+      '74',
+      '\u202f',
+      '729,74',
+      '6',
+      '\u202f',
+      '793,61',
+      '74',
+      '\u202f',
+      '729,67',
+      '20',
+      '\u202f',
+      '380,82',
+      '2',
+      '\u202f',
+      '038,08',
+      '22',
+      '\u202f',
+      '418,90',
+      'ACOMPTE N°1 EN',
+      '€',
+      ' H.T.',
+      'TOTAL EN',
+      '€',
+      ' T.T.C.',
+      'TVA 10%',
+      'TOTAL EN',
+      '€',
+      ' H.T.',
+      '13/10/2020',
+      'Date:'
+    ].join('\n');
+    const courbetFields = PR.extractInvoiceFields(courbetText);
+    eq(courbetFields, { client: 'M. et Mme REGNAULT', date: '2020-10-13', montantHT: 20380.82 }, 'pdf: acompte H.T. trouvé, en-tête de colonne ignoré, date au-dessus du libellé');
+
     console.log('--- PDF sans texte (scanné) ---');
     const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
     eq(emptyFields, { client: '', date: null, montantHT: null }, 'pdf scanné: champs vides');
