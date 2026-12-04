@@ -365,10 +365,15 @@
     const ca = compareCA();
     const months = U.MONTHS_SHORT;
     const palette = ['#2563eb', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#0ea5e9', '#84cc16', '#ef4444'];
+    /* Valeurs = celles des colonnes de catégories du tableau « Données » :
+       la part de la catégorie choisie, pas le montant HT total de la ligne. */
+    const valFn = cmpFilters.categorie !== 'all'
+      ? r => recordParts(r)[cmpFilters.categorie] || 0
+      : r => r.montantHT || 0;
     const series = compareYears.map((y, i) => ({
       label: y,
       color: palette[i % palette.length],
-      values: monthSeries(ca, y, r => r.montantHT || 0)
+      values: monthSeries(ca, y, valFn)
     }));
     C.bar($('#chart-compare'), months, series, { legend: true, emptyMsg: 'Aucune donnée pour ces années' });
 

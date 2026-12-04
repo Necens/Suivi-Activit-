@@ -266,6 +266,46 @@ async function main() {
   await new Promise(r => setTimeout(r, 20));
   eq(window.__errors, [], 'aucune erreur JS avec les choix du comparatif');
 
+  /* Montants du comparatif = colonnes de catégories du tableau Données :
+     une ligne de 76 944,78 € répartie 73 724,78 Rénovation + 3 220 Étude structure
+     doit donner 3 220 € pour Étude structure, pas 76 944,78 €. */
+  window.prompt = () => 'Étude structure';
+  field('categorie').value = '__add__';
+  field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  field('categorie').value = 'Rénovation';
+  field('categorie').dispatchEvent(new window.Event('change', { bubbles: true }));
+  field('date').value = '2026-02-15';
+  field('type').value = 'facture';
+  field('numero').value = 'FA-ES-1';
+  field('client').value = 'Client Comparatif';
+  field('montant').value = '76 944,78';
+  field('montant').dispatchEvent(new window.Event('input', { bubbles: true }));
+  const esInput = $('#cat-parts [data-part="Étude structure"]');
+  eq(!!esInput, true, 'case de répartition Étude structure présente');
+  esInput.value = '3220';
+  esInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  $('#manual-form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq(window.__errors, [], 'aucune erreur JS à la saisie répartie');
+
+  window.document.querySelector('[data-tab="compare"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  $('#cmp-cat').value = 'Étude structure';
+  $('#cmp-cat').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  const y2026 = Array.from($('#cmp-years').querySelectorAll('input')).find(c => c.value === '2026');
+  if (y2026) {
+    y2026.checked = true;
+    $('#cmp-years').dispatchEvent(new window.Event('change', { bubbles: true }));
+    await new Promise(r => setTimeout(r, 20));
+  }
+  const fevRow = Array.from($('#compare-tbody').querySelectorAll('tr')).find(tr => tr.textContent.includes('Fév'));
+  const normTxt = s => String(s).replace(/[\u202f\u00a0\s]/g, '');
+  eq(!!fevRow && normTxt(fevRow.textContent).includes('3220,00'), true, 'comparatif catégorie : part Étude structure (3 220,00) en fév. 2026');
+  eq(!!fevRow && normTxt(fevRow.textContent).includes('76944,78'), false, 'comparatif catégorie : montant HT total de la ligne non utilisé');
+
   eq($('#data-tbody').querySelectorAll('tr').length > 0, true, 'tableau de données rempli');
   eq($('#data-table thead').textContent.includes('Rénovation') && $('#data-table thead').textContent.includes('Gros-Œuvre'),
     true, 'colonnes Rénovation / Gros-Œuvre dans le tableau');
