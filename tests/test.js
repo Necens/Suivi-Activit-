@@ -347,7 +347,8 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     const compB = zlib.deflateSync(Buffer.from(cmapB, 'latin1'));
     const compC = zlib.deflateSync(Buffer.from(contentMulti, 'latin1'));
     const pdfMulti = Buffer.concat([
-      Buffer.from('%PDF-1.4\n1 0 obj\n<< /Font << /FA 5 0 R /FB 6 0 R /FC 7 0 R >> >>\nendobj\n'),
+      Buffer.from('%PDF-1.4\n1 0 obj\n<< /Font 30 0 R >>\nendobj\n'),
+      Buffer.from('30 0 obj\n<< /FA 5 0 R /FB 6 0 R /FC 7 0 R >>\nendobj\n'),
       Buffer.from('5 0 obj\n<< /Type /Font /ToUnicode 10 0 R >>\nendobj\n'),
       Buffer.from('6 0 obj\n<< /Type /Font /ToUnicode 11 0 R >>\nendobj\n'),
       Buffer.from('7 0 obj\n<< /Type /Font >>\nendobj\n'),
@@ -445,6 +446,33 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     ].join('\n');
     const courbetFields = PR.extractInvoiceFields(courbetText);
     eq(courbetFields, { client: 'M. et Mme REGNAULT', date: '2020-10-13', montantHT: 20380.82 }, 'pdf: acompte H.T. trouvé, en-tête de colonne ignoré, date au-dessus du libellé');
+
+    console.log('--- nouveau format : date littérale, « Client ou Cliente », numéro F-AAAA-MM-JJ ---');
+    const recamierText = [
+      '13 202,68 €',
+      '1 320,27 €',
+      '14 522,95 €',
+      'Facture',
+      'Numéro',
+      'F-2026-08-95',
+      'Date d’émission',
+      '24 août 2026',
+      'Date d’échéance',
+      '24 août 2026',
+      'Émetteur ou Émettrice',
+      'NECENS PLUS',
+      'Client ou Cliente',
+      'SDC du 4 rue Juliette Récamier',
+      'ProduitsQtéPrix u. HTTVA (%)Total HTTotal TTC',
+      'Acompte n°1',
+      '1 unité13 202,68 €10%13 202,68 €14 522,95 €',
+      '10%1 320,27 €13 202,68 €',
+      'Total HT',
+      'Total TVA',
+      'Total TTC'
+    ].join('\n');
+    const recamierFields = PR.extractInvoiceFields(recamierText);
+    eq(recamierFields, { client: 'SDC du 4 rue Juliette Récamier', date: '2026-08-24', montantHT: 13202.68 }, 'pdf: nouveau format lu (client, date littérale, Total HT)');
 
     console.log('--- PDF sans texte (scanné) ---');
     const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
