@@ -363,6 +363,51 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     const multiFields = PR.extractInvoiceFields(multiText);
     eq(multiFields, { client: 'STUV', date: '2025-06-15', montantHT: 1200.5 }, 'pdf: champs extraits (multi-polices, police sans ToUnicode intacte)');
 
+    console.log('--- bfrange tableau + placement glyphe par glyphe (Td horizontal) ---');
+    /* CMap à forme tableau : sous l'ancien parseur, les destinations
+       consécutives étaient réinterprétées comme des plages <lo> <hi> <dst>
+       et corrompaient la table (ex. « ! » devenait « # »). */
+    const cmapArr = [
+      '/CIDInit /ProcSet findresource begin',
+      '12 dict begin',
+      'begincmap',
+      '1 begincodespacerange',
+      '<00><FF>',
+      'endcodespacerange',
+      '1 beginbfrange',
+      '<21><26>[<0021> <0022> <0023> <0024> <0043> <006c>]',
+      'endbfrange',
+      'endcmap',
+      'end'
+    ].join('\n');
+    /* Chaque glyphe est positionné par un Td purement horizontal :
+       la ligne ne doit PAS être coupée à chaque glyphe. */
+    const contentTd = [
+      'BT /FA 12 Tf 1 0 0 -1 0 0 Tm',
+      '50 -700 Td <0021> Tj',
+      '6 0 Td <0022> Tj',
+      '6 0 Td <0023> Tj',
+      'ET',
+      'BT /FA 12 Tf 1 0 0 -1 0 0 Tm',
+      '50 -720 Td <0025> Tj',
+      '6 0 Td <0026> Tj',
+      '6 0 Td <0025> Tj',
+      '6 0 Td <0026> Tj',
+      'ET'
+    ].join('\n');
+    const compArr = zlib.deflateSync(Buffer.from(cmapArr, 'latin1'));
+    const compTd = zlib.deflateSync(Buffer.from(contentTd, 'latin1'));
+    const pdfTd = Buffer.concat([
+      Buffer.from('%PDF-1.4\n1 0 obj\n<< /Font << /FA 5 0 R >> >>\nendobj\n'),
+      Buffer.from('5 0 obj\n<< /Type /Font /ToUnicode 10 0 R >>\nendobj\n'),
+      Buffer.from('10 0 obj\n<< /Length ' + compArr.length + ' /Filter /FlateDecode >>\nstream\n'), compArr, Buffer.from('\nendstream\nendobj\n'),
+      Buffer.from('20 0 obj\n<< /Length ' + compTd.length + ' /Filter /FlateDecode >>\nstream\n'), compTd, Buffer.from('\nendstream\nendobj\n'),
+      Buffer.from('trailer\n')
+    ]);
+    const tdText = await PR.extractText(pdfTd);
+    eq(tdText.includes('!"#'), true, 'pdf: bfrange tableau non corrompu par les plages linéaires');
+    eq(tdText.includes('ClCl'), true, 'pdf: glyphes placés par Td horizontal rejoints sur une ligne');
+
     console.log('--- date : ligne devis/référence ignorée en dernier recours ---');
     const devisDateText = [
       'FACTURE ACOMPTE',

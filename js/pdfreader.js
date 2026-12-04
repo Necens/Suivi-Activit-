@@ -78,26 +78,29 @@
     }
     const bfrange = text.match(/beginbfrange([\s\S]*?)endbfrange/g) || [];
     for (const block of bfrange) {
-      const reArr = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([\s\S]*?)\]/g;
+      /* Une entrée est soit <lo> <hi> [<d1> <d2> ...] (tableau),
+         soit <lo> <hi> <dst> (plage linéaire). Il faut distinguer les deux
+         en une seule passe : sinon les destinations du tableau sont
+         réinterprétées comme des plages linéaires et corrompent la CMap. */
+      const reEntry = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<([0-9A-Fa-f]+)>|\[([^\]]*)\])/g;
       let m;
-      while ((m = reArr.exec(block))) {
-        const start = parseInt(m[1], 16);
-        const dsts = m[3].match(/<([0-9A-Fa-f]+)>/g) || [];
-        dsts.forEach((d, i) => {
-          const bytes = unescapeHex(d.slice(1, -1));
-          map.set(start + i, bytes.length >= 2 ? utf16be.decode(new Uint8Array(bytes)) : latin1.decode(new Uint8Array(bytes)));
-        });
-      }
-      const reLin = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g;
-      while ((m = reLin.exec(block))) {
+      while ((m = reEntry.exec(block))) {
         const start = parseInt(m[1], 16), end = parseInt(m[2], 16);
-        const width = m[3].length;
-        const base = parseInt(m[3], 16);
-        if (end - start > 65535) continue;
-        for (let c = start; c <= end; c++) {
-          const hex = (base + (c - start)).toString(16).padStart(width, '0');
-          const be = new Uint8Array(unescapeHex(hex));
-          map.set(c, utf16be.decode(be));
+        if (m[3][0] === '[') {
+          const dsts = m[5].match(/<([0-9A-Fa-f]+)>/g) || [];
+          dsts.forEach((d, i) => {
+            const bytes = unescapeHex(d.slice(1, -1));
+            map.set(start + i, bytes.length >= 2 ? utf16be.decode(new Uint8Array(bytes)) : latin1.decode(new Uint8Array(bytes)));
+          });
+        } else {
+          const width = m[4].length;
+          const base = parseInt(m[4], 16);
+          if (end - start > 65535) continue;
+          for (let c = start; c <= end; c++) {
+            const hex = (base + (c - start)).toString(16).padStart(width, '0');
+            const be = new Uint8Array(unescapeHex(hex));
+            map.set(c, utf16be.decode(be));
+          }
         }
       }
     }
@@ -191,13 +194,24 @@
         pending = [];
       } else if (op === 'Td' || op === 'TD' || op === 'T*' || op === 'ET') {
         pending = [];
-        out += '\n';
+        if (op === 'Td' || op === 'TD') {
+          /* Déplacement : saut de ligne seulement si la composante
+             verticale est non nulle. Un Td purement horizontal est le
+             décalage vers le glyphe suivant (générateurs qui placent
+             chaque glyphe séparément) : on reste sur la même ligne. */
+          const ty = parseFloat(num1);
+          if (!isFinite(ty) || ty !== 0) out += '\n';
+        } else {
+          out += '\n';
+        }
       } else {
         pending = [];
       }
     };
 
     let i = 0;
+    /* deux derniers nombres rencontrés : opérandes de Td/TD/Tm */
+    let num1 = '', num2 = '';
     while (i < str.length) {
       const c = str[i];
       if (c === '(') {
@@ -252,7 +266,13 @@
         i = nl < 0 ? str.length : nl + 1;
         continue;
       }
-      if (/\s/.test(c) || /[0-9+\-.]/.test(c)) { i++; continue; }
+      if (/\s/.test(c)) { i++; continue; }
+      if (/[0-9+\-.]/.test(c)) {
+        let tok = '';
+        while (i < str.length && /[0-9+\-.]/.test(str[i])) { tok += str[i]; i++; }
+        num2 = num1; num1 = tok;
+        continue;
+      }
       /* opérateur : lettres */
       let op = '';
       while (i < str.length && /[A-Za-z'"*]/.test(str[i])) { op += str[i]; i++; }
@@ -490,7 +510,7 @@
     return { client, date, montantHT };
   }
 
-  const api = { extractText, extractInvoiceFields };
+  const api = { extractText, extractInvoiceFields, _debug: { parseCMap, decodeString, buildFontCmaps, textFromContent } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else global.PdfReader = api;
 })(typeof window !== 'undefined' ? window : globalThis);

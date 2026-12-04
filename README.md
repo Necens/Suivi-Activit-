@@ -26,7 +26,9 @@ Cliquez sur **📄 Importer PDF / Excel** et sélectionnez un ou plusieurs PDF d
 - L'application extrait automatiquement le **nom du client**, la **date** et le **montant HT**
   (lecture du texte du PDF, sans aucune dépendance extérieure).
 - Les polices à encodage personnalisé sont décodées via la table **ToUnicode de chaque police**
-  (certains logiciels métier produisent sinon un texte illisible).
+  (certains logiciels métier produisent sinon un texte illisible), y compris les plages bfrange
+  sous forme tableau ; les lignes posées **glyphe par glyphe** (déplacements Td horizontaux) sont
+  reconstituées.
 - Une fenêtre de vérification s'ouvre : **tout est modifiable** (client, date, montant, répartition par catégorie)
   et chaque PDF peut être décoché ou retiré de l'import.
 - Par défaut, **le montant entier part dans la catégorie choisie** (Rénovation par défaut). Remplissez
