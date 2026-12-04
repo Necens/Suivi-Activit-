@@ -340,14 +340,14 @@
     let client = '', date = null, montantHT = null;
 
     const DATE_RE = /(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/;
-    /* dates littérales : « 24 août 2026 » */
-    const MONTH_RE = /(\d{1,2})(?:er)?\s+(janvier|f[eé]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[eé]cembre)\s+(\d{4})/i;
-    const MONTHS = { janvier: 1, fevrier: 2, 'février': 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, 'août': 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, decembre: 12, 'décembre': 12 };
+    /* dates littérales : « 24 août 2026 », abrégées « 04 déc. 2026 » */
+    const MONTH_RE = /(\d{1,2})(?:er)?\s+(janvier|janv\.?|f[eé]vrier|f[eé]vr\.?|mars|avril|avr\.?|mai|juin|juillet|juil\.?|ao[uû]t|septembre|sept\.?|octobre|oct\.?|novembre|nov\.?|d[eé]cembre|d[eé]c\.?)\s+(\d{4})/i;
+    const MONTHS = { janvier: 1, janv: 1, fevrier: 2, 'février': 2, fevr: 2, 'févr': 2, mars: 3, avril: 4, avr: 4, mai: 5, juin: 6, juillet: 7, juil: 7, 'août': 8, aout: 8, septembre: 9, sept: 9, octobre: 10, oct: 10, novembre: 11, nov: 11, decembre: 12, 'décembre': 12, dec: 12, 'déc': 12 };
     function dateIn(str) {
       if (!str) return null;
       const mm = str.match(MONTH_RE);
       if (mm) {
-        const d = parseInt(mm[1], 10), mo = MONTHS[mm[2].toLowerCase()], y = parseInt(mm[3], 10);
+        const d = parseInt(mm[1], 10), mo = MONTHS[mm[2].toLowerCase().replace(/\.$/, '')], y = parseInt(mm[3], 10);
         if (mo && d >= 1 && d <= 31) return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
       }
       const m = str.match(DATE_RE);
@@ -486,7 +486,7 @@
       montantHT = best > 0 ? best : null;
     }
 
-    const CLIENT_RE = /(?:^|\s)(client|factur\w*\s+à|adress\w*\s+à|destinataire|doit)\s*:?\s*(.*)/i;
+    const CLIENT_RE = /(?:^|\s)(client|factur\w*\s+à|adress\w*\s+à|destination\s+de|destinataire|doit)\s*:?\s*(.*)/i;
     for (let i = 0; i < lines.length; i++) {
       const m = lines[i].match(CLIENT_RE);
       if (!m) continue;
@@ -501,7 +501,7 @@
     }
     if (!client) {
       for (const l of lines.slice(0, 10)) {
-        if (/facture|devis|avoir|page|siret|siren|tva|date|total|montant|iban|bic|rib/i.test(l)) continue;
+        if (/facture|devis|avoir|page|siret|siren|tva|date|total|montant|iban|bic|rib|num[ée]ro/i.test(l)) continue;
         const letters = (l.match(/[A-Za-zÀ-ÿ]/g) || []).length;
         if (l.length >= 3 && letters / l.length > 0.6) { client = l.slice(0, 80); break; }
       }

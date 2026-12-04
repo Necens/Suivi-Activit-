@@ -519,6 +519,56 @@ X.parseXlsx(fs.readFileSync(path.join(__dirname, '..', 'tests', 'sample.xlsx')))
     const recamierFields = PR.extractInvoiceFields(recamierText);
     eq(recamierFields, { client: 'SDC du 4 rue Juliette Récamier', date: '2026-08-24', montantHT: 13202.68 }, 'pdf: nouveau format lu (client, date littérale, Total HT)');
 
+    console.log('--- « À destination de » + dates abrégées (« 04 déc. 2026 ») ---');
+    const bergereText = [
+      'Facture',
+      'Numéro',
+      'F-2026-12-136',
+      "Date d'émission",
+      '04 déc. 2026',
+      "Date d'échéance",
+      '04 déc. 2026',
+      'Envoyée par',
+      'NECENS PLUS',
+      '2 RUE ABEL',
+      'À destination de',
+      'M & Mme Bergère',
+      '15 Rue de la Rampe',
+      '94000',
+      'Créteil',
+      'Adresse de livraison :',
+      '15 Rue de la Rampe',
+      'Produits',
+      'Qté',
+      'Total HT',
+      'Total TTC',
+      'Acompte n°3',
+      '1',
+      'unité',
+      '13 636,36 €',
+      '10%',
+      '13 636,36 €',
+      '15 000,00 €',
+      'Détails TVA',
+      'Taux',
+      'Montant TVA',
+      'Base HT',
+      '10%',
+      '1 363,64 €',
+      '13 636,36 €',
+      'Récapitulatif',
+      'Total HT',
+      '13 636,36 €',
+      'Total TVA',
+      '1 363,64 €',
+      'Total TTC',
+      '15 000,00 €'
+    ].join('\n');
+    const bergereFields = PR.extractInvoiceFields(bergereText);
+    eq(bergereFields.client, 'M & Mme Bergère', 'pdf: client après « À destination de » (pas « Numéro »)');
+    eq(bergereFields.date, '2026-12-04', 'pdf: date abrégée « 04 déc. 2026 » lue');
+    eq(bergereFields.montantHT, 13636.36, 'pdf: acompte HT conservé');
+
     console.log('--- PDF sans texte (scanné) ---');
     const emptyFields = PR.extractInvoiceFields(await PR.extractText(Buffer.from('%PDF-1.4\ntrailer\n')));
     eq(emptyFields, { client: '', date: null, montantHT: null }, 'pdf scanné: champs vides');
