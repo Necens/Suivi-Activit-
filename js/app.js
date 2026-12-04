@@ -11,6 +11,8 @@
   let settings = { includeDevis: true, defaultTVA: 20 };
   let filters = { year: 'all', month: 'all', categorie: 'all', type: 'all', search: '' };
   let compareYears = [];
+  /* Filtres propres au comparatif, indépendants du tableau de bord */
+  let cmpFilters = { month: 'all', categorie: 'all' };
   let editingId = null;
   let pendingImport = null;
   let currentImport = null;
@@ -310,6 +312,27 @@
 
   /* ---------- Comparatif multi-années ---------- */
 
+  /* Base CA du comparatif : uniquement ses propres filtres (mois, catégorie),
+     jamais ceux du tableau de bord. */
+  function compareCA() {
+    return records.filter(r => {
+      if (cmpFilters.month !== 'all' && +r.date.slice(5, 7) !== +cmpFilters.month) return false;
+      if (cmpFilters.categorie !== 'all' && !(recordParts(r)[cmpFilters.categorie] > 0)) return false;
+      return countsForCA(r);
+    });
+  }
+
+  function refreshCompareFilters() {
+    const mSel = $('#cmp-month');
+    if (mSel) mSel.value = cmpFilters.month;
+    const cSel = $('#cmp-cat');
+    if (!cSel) return;
+    cSel.innerHTML = '<option value="all">Toutes</option>' +
+      settings.categories.map(c => `<option value="${esc(c.nom)}" ${c.nom === cmpFilters.categorie ? 'selected' : ''}>${esc(c.nom)}</option>`).join('');
+    if (cmpFilters.categorie !== 'all' && !settings.categories.some(c => c.nom === cmpFilters.categorie)) cmpFilters.categorie = 'all';
+    cSel.value = cmpFilters.categorie;
+  }
+
   function initCompareYears() {
     const years = yearsWithData();
     const wrap = $('#cmp-years');
@@ -329,6 +352,7 @@
 
   function renderCompare() {
     initCompareYears();
+    refreshCompareFilters();
     const wrap = $('#compare-content');
     if (!compareYears.length) {
       wrap.classList.add('hidden');
@@ -338,7 +362,7 @@
     wrap.classList.remove('hidden');
     $('#compare-empty').classList.add('hidden');
 
-    const ca = filteredCA();
+    const ca = compareCA();
     const months = U.MONTHS_SHORT;
     const palette = ['#2563eb', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899', '#0ea5e9', '#84cc16', '#ef4444'];
     const series = compareYears.map((y, i) => ({
@@ -1120,6 +1144,9 @@
       renderTable();
     });
     $('#f-search').addEventListener('input', e => { filters.search = e.target.value.trim(); renderTable(); });
+
+    $('#cmp-month').addEventListener('change', e => { cmpFilters.month = e.target.value; renderCompare(); });
+    $('#cmp-cat').addEventListener('change', e => { cmpFilters.categorie = e.target.value; renderCompare(); });
 
     $('#opt-include-devis').addEventListener('change', e => {
       settings.includeDevis = e.target.checked;

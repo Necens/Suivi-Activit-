@@ -248,6 +248,24 @@ async function main() {
   eq($('#compare-tbody').querySelectorAll('tr').length, 13, 'tableau comparatif : 12 mois + total');
   eq($('#compare-head').innerHTML.includes('Écart'), true, 'colonne Écart présente');
 
+  /* Comparatif déconnecté des filtres du tableau de bord */
+  eq(!!$('#cmp-month') && !!$('#cmp-cat'), true, 'choix propres mois/catégorie dans le comparatif');
+  $('#f-year').value = '1999';
+  $('#f-year').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  window.document.querySelector('[data-tab="compare"]').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq(window.__errors, [], 'aucune erreur JS avec une année sans données');
+  eq($('#compare-tbody').querySelectorAll('tr').length, 13, 'comparatif non affecté par le filtre année du tableau de bord');
+  $('#cmp-month').value = '3';
+  $('#cmp-month').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq($('#compare-tbody').querySelectorAll('tr').length, 13, 'tableau comparatif intact avec un mois propre sélectionné');
+  $('#cmp-month').value = 'all';
+  $('#cmp-month').dispatchEvent(new window.Event('change', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq(window.__errors, [], 'aucune erreur JS avec les choix du comparatif');
+
   eq($('#data-tbody').querySelectorAll('tr').length > 0, true, 'tableau de données rempli');
   eq($('#data-table thead').textContent.includes('Rénovation') && $('#data-table thead').textContent.includes('Gros-Œuvre'),
     true, 'colonnes Rénovation / Gros-Œuvre dans le tableau');

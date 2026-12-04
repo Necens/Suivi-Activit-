@@ -96,7 +96,8 @@ vous validez ou annulez. Les doublons déjà présents sont ignorés (option dé
 - **Graphiques** : CA par mois ou par année avec un menu déroulant (Total, toutes les catégories, ou une catégorie précise), répartition par catégorie, top 5 clients, évolution annuelle (toutes catégories).
 - **Filtres** : année, mois, catégorie (Rénovation, Gros-Œuvre et vos catégories), recherche texte (client, n°, catégorie…).
 - **Comparatif** : cochez **2 années ou plus** — graphique mensuel multi-années et tableau mois par mois
-  avec total et écart en % entre la première et la dernière année sélectionnée.
+  avec total et écart en % entre la première et la dernière année sélectionnée. Le comparatif a ses
+  **propres choix de mois et de catégorie**, totalement indépendants des filtres du tableau de bord.
 - **Données** : ajout/modification/suppression manuelle, export CSV, sauvegarde et restauration JSON.
 
 Par défaut, le chiffre d'affaires compte les **factures** et les **devis acceptés**

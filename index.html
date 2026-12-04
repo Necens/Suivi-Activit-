@@ -112,7 +112,23 @@
           <label>Années à comparer</label>
           <div id="cmp-years" class="cmp-years"></div>
         </div>
-        <span class="hint">Cochez 2 années ou plus. Le comparatif utilise les filtres de catégorie et de mois du tableau de bord.</span>
+        <div class="filter">
+          <label>Mois</label>
+          <select id="cmp-month">
+            <option value="all">Tous</option>
+            <option value="1">Janvier</option><option value="2">Février</option>
+            <option value="3">Mars</option><option value="4">Avril</option>
+            <option value="5">Mai</option><option value="6">Juin</option>
+            <option value="7">Juillet</option><option value="8">Août</option>
+            <option value="9">Septembre</option><option value="10">Octobre</option>
+            <option value="11">Novembre</option><option value="12">Décembre</option>
+          </select>
+        </div>
+        <div class="filter">
+          <label>Catégorie</label>
+          <select id="cmp-cat"><option value="all">Toutes</option></select>
+        </div>
+        <span class="hint">Cochez 2 années ou plus. Ce comparatif a ses propres choix de mois et de catégorie, indépendants des filtres du tableau de bord.</span>
       </div>
       <div id="compare-empty" class="card empty-state hidden">
         <p>Aucune donnée à comparer. Importez d'abord vos factures ou devis.</p>
