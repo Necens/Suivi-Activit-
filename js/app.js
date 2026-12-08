@@ -428,10 +428,19 @@
       '<th data-sort="montantHT" class="num">Montant HT</th>'
     ].concat(catNames.map(n => `<th class="num">${esc(n)}</th>`)).concat(['<th></th>']).join('');
     const body = $('#data-tbody');
+    const totalRow = $('#data-total-row');
     if (!list.length) {
       body.innerHTML = `<tr><td colspan="${7 + catNames.length}" class="empty-cell">Aucune ligne. Importez des PDF de factures ou ajoutez une saisie manuelle.</td></tr>`;
+      totalRow.innerHTML = '';
       return;
     }
+    /* Ligne de totaux : suit la recherche et les filtres (même sélection que les lignes affichées) */
+    const totalHT = list.reduce((s, r) => s + (r.montantHT || 0), 0);
+    const catTotals = catNames.map(n => list.reduce((s, r) => s + (recordParts(r)[n] || 0), 0));
+    totalRow.innerHTML = `<td colspan="5">Total (${list.length})</td>` +
+      `<td class="num">${U.money(totalHT)}</td>` +
+      catTotals.map(t => `<td class="num">${t ? U.money(t) : '—'}</td>`).join('') +
+      '<td></td>';
     body.innerHTML = list.map(r => {
       const parts = recordParts(r);
       return `

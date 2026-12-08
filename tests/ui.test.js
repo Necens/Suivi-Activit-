@@ -311,6 +311,24 @@ async function main() {
     true, 'colonnes Rénovation / Gros-Œuvre dans le tableau');
   eq($('#data-table thead').textContent.includes('Maçonnerie'), true, 'colonne des catégories personnalisées dans le tableau');
 
+  /* Ligne de totaux suivant la recherche */
+  eq($('#data-total-row').textContent.includes('Total'), true, 'ligne de totaux sous les lignes enregistrées');
+  $('#f-search').value = 'Client Comparatif';
+  $('#f-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  const totTxt = normTxt($('#data-total-row').textContent);
+  eq(totTxt.includes('76944,78'), true, 'total Montant HT suit la recherche (76 944,78)');
+  eq(totTxt.includes('3220,00'), true, 'total Étude structure suit la recherche (3 220,00)');
+  eq(totTxt.includes('73724,78'), true, 'total Rénovation suit la recherche (73 724,78)');
+  $('#f-search').value = 'zzzzaucun';
+  $('#f-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq($('#data-total-row').textContent.trim(), '', 'pas de ligne de totaux sans résultat');
+  $('#f-search').value = '';
+  $('#f-search').dispatchEvent(new window.Event('input', { bubbles: true }));
+  await new Promise(r => setTimeout(r, 20));
+  eq($('#data-total-row').textContent.includes('Total'), true, 'totaux réaffichés après effacement de la recherche');
+
   console.log(failures === 0 ? '\n✅ Parcours UI complet validé' : `\n❌ ${failures} échec(s)`);
   process.exit(failures === 0 ? 0 : 1);
 }
