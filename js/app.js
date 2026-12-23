@@ -83,6 +83,7 @@
         settings = Object.assign({ includeDevis: true, defaultTVA: 20, categories: [] }, data.settings || {});
       }
     } catch (e) { console.error('Lecture des données impossible', e); }
+    console.info('Suivi CA : ' + records.length + ' ligne(s) chargée(s) depuis le navigateur');
     if (!Array.isArray(settings.categories)) settings.categories = [];
     if (!settings.categories.some(c => c.nom === CAT_RENO)) settings.categories.unshift({ nom: CAT_RENO });
     if (!settings.categories.some(c => c.nom === CAT_GO)) settings.categories.splice(1, 0, { nom: CAT_GO });
@@ -437,7 +438,7 @@
     /* Ligne de totaux : suit la recherche et les filtres (même sélection que les lignes affichées) */
     const totalHT = list.reduce((s, r) => s + (r.montantHT || 0), 0);
     const catTotals = catNames.map(n => list.reduce((s, r) => s + (recordParts(r)[n] || 0), 0));
-    totalRow.innerHTML = `<td colspan="5">Total (${list.length})</td>` +
+    if (totalRow) totalRow.innerHTML = `<td colspan="5">Total (${list.length})</td>` +
       `<td class="num">${U.money(totalHT)}</td>` +
       catTotals.map(t => `<td class="num">${t ? U.money(t) : '—'}</td>`).join('') +
       '<td></td>';
@@ -1159,8 +1160,11 @@
     });
     $('#f-search').addEventListener('input', e => { filters.search = e.target.value.trim(); renderTable(); });
 
-    $('#cmp-month').addEventListener('change', e => { cmpFilters.month = e.target.value; renderCompare(); });
-    $('#cmp-cat').addEventListener('change', e => { cmpFilters.categorie = e.target.value; renderCompare(); });
+    /* Éléments récents : s'assurer qu'ils existent (vieil index.html en cache) */
+    const cmpMonth = $('#cmp-month');
+    if (cmpMonth) cmpMonth.addEventListener('change', e => { cmpFilters.month = e.target.value; renderCompare(); });
+    const cmpCat = $('#cmp-cat');
+    if (cmpCat) cmpCat.addEventListener('change', e => { cmpFilters.categorie = e.target.value; renderCompare(); });
 
     $('#opt-include-devis').addEventListener('change', e => {
       settings.includeDevis = e.target.checked;
